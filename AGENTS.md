@@ -81,7 +81,7 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   `activeSpaceDidChangeNotification`, with a 1 s fallback.
 - **Moving another app's window to a Space needs a drag.** Without SIP, `Windows.move` posts a mouse down
   just right of the zoom button, presses **Switch to Desktop N**, and releases after 0.5 s (Amethyst's
-  method). Not verified on macOS 27 by the agent, because the agent cannot post events.
+  method). Verified by the user on macOS 27.2.1.
 - **An `NSStackView` stretches a view that has no intrinsic width.** `SpaceView` sets its horizontal hugging
   priority to required, or the first Space fills the bar.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
