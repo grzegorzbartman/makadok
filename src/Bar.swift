@@ -114,7 +114,7 @@ final class Bar {
     }
 }
 
-final class IconView: NSView, NSViewToolTipOwner {
+final class IconView: NSView {
     private let image: NSImage
     private let toolTipText: () -> String
     private let dot: Bool
@@ -132,7 +132,7 @@ final class IconView: NSView, NSViewToolTipOwner {
         self.contextMenu = menu
         self.onClick = onClick
         super.init(frame: NSRect(x: 0, y: 0, width: Config.cellSize, height: Config.cellSize))
-        addToolTip(bounds, owner: self, userData: nil)
+        self.toolTip = toolTip()
         widthAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
         heightAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
@@ -140,12 +140,11 @@ final class IconView: NSView, NSViewToolTipOwner {
 
     required init?(coder: NSCoder) { nil }
 
-    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
-        toolTipText()
-    }
-
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseEntered(with event: NSEvent) {
+        hovering = true
+        toolTip = toolTipText()
+    }
     override func mouseExited(with event: NSEvent) { hovering = false }
     override func mouseDown(with event: NSEvent) { onClick(self) }
 

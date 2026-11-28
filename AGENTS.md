@@ -92,6 +92,9 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   the window, and the Dock icons showed through as colored spots. `makeSticky` moves the panel into a Space
   of its own at absolute level 0 (SketchyBar's sticky bar), so it stays still while macOS animates a Space
   switch. A panel that only joins all Spaces moves with the animation.
+- **Rectangle tooltips do not follow a moving view.** `addToolTip(_:owner:userData:)` called before the stack
+  view lays the icon out kept the old rectangle, so icons showed another icon's tooltip. `IconView` uses the
+  `toolTip` property and refreshes the window title in `mouseEntered`.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
   would read every key and need Accessibility for that.
 - **No titles and no focus without Accessibility.** Window titles come from `kAXTitleAttribute`. Focus uses
