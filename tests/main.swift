@@ -31,6 +31,12 @@ let icons = displays[0].spaces[0].windowsByApp
 expect(icons.map(\.pid) == [200, 100, 100], "one icon per window, apps ordered by their oldest window")
 expect(icons.map(\.id) == [10, 20, 30], "an app's windows are ordered by when they opened")
 expect(displays[0].spaces[2].windowsByApp.isEmpty, "an empty Space has no icons")
+let first = displays[0].spaces[0], fullscreen = displays[0].spaces[1], last = displays[0].spaces[2]
+expect(displays[0].desktop(from: first, step: 1) == last, "next skips a fullscreen Space")
+expect(displays[0].desktop(from: first, step: -1) == last, "previous from the first desktop wraps to the last")
+expect(displays[0].desktop(from: last, step: 1) == first, "next from the last desktop wraps to the first")
+expect(displays[0].desktop(from: fullscreen, step: -1) == first, "previous from a fullscreen Space finds a desktop")
+expect(displays[1].desktop(from: displays[1].spaces[0], step: 1) == nil, "a single desktop has no neighbor")
 
 let content = NSView(frame: NSRect(x: 0, y: 0, width: 1470, height: Config.barHeight))
 let row = NSStackView()

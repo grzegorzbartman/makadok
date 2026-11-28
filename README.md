@@ -45,7 +45,7 @@ The bar has six parts, from left to right:
 | Click a Space number | Switch to that Space |
 | Press ⌥1 to ⌥9, or ⌥0 for desktop 10 | Switch to that desktop |
 | Press ⌥⇧1 to ⌥⇧9, or ⌥⇧0 | Move the focused window to that desktop |
-| Press ⌥← or ⌥→ | Switch to the previous or next desktop |
+| Press ⌥← or ⌥→ | Switch to the previous or next desktop, wrapping around at the ends |
 | Click an app in the Favorites menu | Open the app, or bring it to the front if it is running |
 | Hold ⌥ in the Favorites menu | Each app changes to **Remove from Favorites** or **Add to Favorites** |
 | Right-click a window icon | Move the window to another desktop, add the app to Favorites or remove it, or quit the app |
@@ -130,8 +130,8 @@ These shortcuts work on every desktop:
 |---|---|
 | ⌥1 to ⌥9, ⌥0 | Switch to desktop 1 to 10 |
 | ⌥⇧1 to ⌥⇧9, ⌥⇧0 | Move the focused window to desktop 1 to 10, and stay on your desktop |
-| ⌘⌥← ⌘⌥→ | Move the focused window to the desktop on the left or right |
-| ⌥← ⌥→ | Switch to the desktop on the left or right |
+| ⌘⌥← ⌘⌥→ | Move the focused window to the desktop on the left or right, wrapping around at the ends |
+| ⌥← ⌥→ | Switch to the desktop on the left or right. From the first desktop ⌥← goes to the last. |
 | ⌥` | Switch back to the desktop you came from |
 | ⌥⇧T | Turn tiling on or off for this desktop |
 

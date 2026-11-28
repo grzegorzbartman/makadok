@@ -27,6 +27,18 @@ struct Display: Equatable {
     let spaces: [Space]
 }
 
+extension Display {
+    /// The nearest desktop in `step`'s direction, skipping fullscreen Spaces. Past the last desktop it wraps to
+    /// the first, and before the first to the last.
+    func desktop(from space: Space, step: Int) -> Space? {
+        guard let start = spaces.firstIndex(of: space) else { return nil }
+        let count = spaces.count
+        return (1..<max(count, 1)).lazy
+            .map { self.spaces[((start + $0 * step) % count + count) % count] }
+            .first { $0.desktop != nil && $0 != space }
+    }
+}
+
 enum Spaces {
     static func snapshot() -> [Display] {
         let owners = windowOwners()

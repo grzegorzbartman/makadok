@@ -238,12 +238,9 @@ final class Controller {
         }
     }
 
-    /// The nearest desktop in `step`'s direction on the display of the current Space, skipping fullscreen Spaces.
     private func adjacentDesktop(_ step: Int) -> Space? {
-        guard let current = currentSpace(), let display = displays.first(where: { $0.current == current.id }),
-              let index = display.spaces.firstIndex(of: current) else { return nil }
-        let ahead = step > 0 ? Array(display.spaces[(index + 1)...]) : display.spaces[..<index].reversed()
-        return ahead.first { $0.desktop != nil }
+        guard let current = currentSpace() else { return nil }
+        return displays.first { $0.current == current.id }?.desktop(from: current, step: step)
     }
 
     /// The current Space of the display that holds the focused window, or else the pointer.
