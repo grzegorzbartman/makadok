@@ -5,7 +5,9 @@ final class Controller {
     private var bars: [Bar] = []
     private var pinned = Apps.loadPinned()
     private var displays: [Display] = []
-    private var pendingFocus: (window: SpaceWindow, then: () -> Void)?
+    private var focusAfterSpaceChange: (window: SpaceWindow, then: () -> Void, timeout: DispatchWorkItem)?
+
+    private var spaces: [Space] { displays.flatMap(\.spaces) }
 
     init() {
         let workspace = NSWorkspace.shared.notificationCenter
@@ -16,7 +18,7 @@ final class Controller {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [unowned self] _ in refresh() }
         }
         workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [unowned self] _ in
-            focusPending()
+            focusWaitingWindow()
             refresh()
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil,
@@ -24,8 +26,8 @@ final class Controller {
         // No notification covers a window that opens, closes, or moves to another Space.
         Timer.scheduledTimer(withTimeInterval: Config.refreshInterval, repeats: true) { [unowned self] _ in refresh() }
         Timer.scheduledTimer(withTimeInterval: Config.statsInterval, repeats: true) { [unowned self] _ in showStats() }
-        Hotkeys.registerDesktopKeys { [unowned self] number in
-            guard isEnabled, let space = displays.flatMap(\.spaces).first(where: { $0.desktop == number }) else { return NSSound.beep() }
+        Hotkeys.install { [unowned self] number in
+            guard let space = spaces.first(where: { $0.desktop == number }) else { return NSSound.beep() }
             switchTo(space)
         }
         if isEnabled { DockControl.takeOver() }
@@ -52,21 +54,35 @@ final class Controller {
             return
         }
         NSSound.beep()
-        log("cannot switch to an empty Space: turn on Keyboard Shortcuts > Mission Control > Switch to Desktop \(space.desktop ?? 0)")
+        log("cannot switch to an empty Space: grant Accessibility, and turn on Keyboard Shortcuts > Mission Control > Switch to Desktop \(space.desktop ?? 0)")
     }
 
-    func showLaunchers(from view: NSView) {
+    // A window on another Space has no Accessibility element, and fronting its process does not switch Spaces.
+    func focus(_ window: SpaceWindow, then completion: @escaping () -> Void = {}) {
+        focusAfterSpaceChange?.timeout.cancel()
+        focusAfterSpaceChange = nil
+        guard let space = spaces.first(where: { $0.windows.contains(window) }), !isCurrent(space),
+              let desktop = space.desktop, Windows.switchToDesktop(desktop)
+        else {
+            Windows.focus(window)
+            return completion()
+        }
+        let timeout = DispatchWorkItem { [unowned self] in focusWaitingWindow() }
+        focusAfterSpaceChange = (window, completion, timeout)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Config.spaceSwitchTimeout, execute: timeout)
+    }
+
+    func showFavorites(from view: NSView) {
         let launchers = Apps.launchers(pinned: pinned, displays: displays)
         let badges = Apps.badges()
         let menu = NSMenu()
-        for (index, launcher) in launchers.enumerated() {
-            if index == pinned.count { menu.addItem(.separator()) }
-            launcherItems(launcher, isPinned: index < pinned.count, badge: badges[Apps.name(launcher.url)]).forEach(menu.addItem)
-        }
-        popUp(menu, from: view)
+        launchers.favorites.forEach { launcherItems($0, badge: badges[Apps.name($0.url)]).forEach(menu.addItem) }
+        if !launchers.favorites.isEmpty && !launchers.running.isEmpty { menu.addItem(.separator()) }
+        launchers.running.forEach { launcherItems($0, badge: badges[Apps.name($0.url)]).forEach(menu.addItem) }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), in: view)
     }
 
-    func menu(for window: SpaceWindow, in space: Space) -> NSMenu {
+    func menu(for window: SpaceWindow, in space: Space, of display: Display) -> NSMenu {
         let menu = NSMenu()
         if let title = Windows.title(window) {
             let titleItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
@@ -74,42 +90,32 @@ final class Controller {
             menu.addItem(titleItem)
             menu.addItem(.separator())
         }
-        let targets = displays.first { $0.spaces.contains(space) }?.spaces.filter { $0.desktop != nil && $0 != space } ?? []
-        targets.forEach { menu.addItem(moveItem(window, to: $0)) }
-        if !targets.isEmpty { menu.addItem(.separator()) }
-        if let url = NSRunningApplication(processIdentifier: window.pid)?.bundleURL { menu.addItem(pinItem(url)) }
+        if space.desktop != nil {
+            let userDesktop = display.spaces.first { $0.id == display.current }?.desktop
+            let targets = display.spaces.compactMap(\.desktop).filter { $0 != space.desktop }
+            targets.forEach { menu.addItem(moveItem(window, to: $0, returnTo: userDesktop)) }
+            if !targets.isEmpty { menu.addItem(.separator()) }
+        }
+        if let url = NSRunningApplication(processIdentifier: window.pid)?.bundleURL { menu.addItem(favoriteItem(url)) }
         menu.addItem(ClosureItem("Quit \(Apps.name(window.pid))") { NSRunningApplication(processIdentifier: window.pid)?.terminate() })
         return menu
     }
 
-    // A window on another Space has no Accessibility element, and fronting its process does not switch Spaces.
-    // So the desktop shortcut switches first, and the window is focused once macOS reports the new Space.
-    func focus(_ window: SpaceWindow, then completion: @escaping () -> Void = {}) {
-        guard let space = displays.flatMap(\.spaces).first(where: { $0.windows.contains(window) }), !isCurrent(space),
-              let desktop = space.desktop, Windows.switchToDesktop(desktop)
-        else {
-            Windows.focus(window)
-            return completion()
-        }
-        pendingFocus = (window, completion)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Config.spaceSwitchTimeout) { [unowned self] in focusPending() }
+    private func focusWaitingWindow() {
+        guard let waiting = focusAfterSpaceChange else { return }
+        waiting.timeout.cancel()
+        focusAfterSpaceChange = nil
+        Windows.focus(waiting.window)
+        waiting.then()
     }
 
-    private func focusPending() {
-        guard let pending = pendingFocus else { return }
-        pendingFocus = nil
-        Windows.focus(pending.window)
-        pending.then()
-    }
-
-    private func moveItem(_ window: SpaceWindow, to target: Space) -> ClosureItem {
-        ClosureItem("Move to Desktop \(target.desktop!)") { [unowned self] in
-            let userDesktop = displays.flatMap(\.spaces).first(where: isCurrent)?.desktop
+    private func moveItem(_ window: SpaceWindow, to desktop: Int, returnTo userDesktop: Int?) -> ClosureItem {
+        ClosureItem("Move to Desktop \(desktop)") { [unowned self] in
             focus(window) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + Config.raiseDelay) {
-                    guard !Windows.move(window, toDesktop: target.desktop!, returnTo: userDesktop) else { return }
+                    guard !Windows.move(window, toDesktop: desktop, returnTo: userDesktop) else { return }
                     NSSound.beep()
-                    log("cannot move the window: it has no zoom button, or Switch to Desktop \(target.desktop!) is off")
+                    log("cannot move the window: it has no zoom button, or Switch to Desktop \(desktop) is off")
                 }
             }
         }
@@ -122,6 +128,7 @@ final class Controller {
     private func placeBars() {
         bars.forEach { $0.close() }
         bars = isEnabled ? NSScreen.screens.map { Bar(screen: $0, controller: self) } : []
+        Hotkeys.setRegistered(isEnabled)
         refresh()
         showStats()
     }
@@ -131,7 +138,8 @@ final class Controller {
         displays = Spaces.snapshot()
         let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let badges = Apps.badges()
-        let launcherHasBadge = Apps.launchers(pinned: pinned, displays: displays).contains { badges[Apps.name($0.url)] != nil }
+        let launchers = Apps.launchers(pinned: pinned, displays: displays)
+        let launcherHasBadge = (launchers.favorites + launchers.running).contains { badges[Apps.name($0.url)] != nil }
         for bar in bars {
             guard let display = displays.first(where: { $0.uuid == bar.screen.uuid }) ?? displays.first else { continue }
             bar.show(BarModel(display: display, frontmost: frontmost, badges: badges, launcherHasBadge: launcherHasBadge))
@@ -139,44 +147,33 @@ final class Controller {
     }
 
     private func showStats() {
+        guard !bars.isEmpty else { return }
         let stats = Stats.read()
         bars.forEach { $0.showStats(stats) }
     }
 
-    private func popUp(_ menu: NSMenu, from view: NSView) {
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), in: view)
-    }
-
-    // Holding ⌥ in the menu swaps each app for its pin or unpin item, like alternate items in system menus.
-    private func launcherItems(_ launcher: Launcher, isPinned: Bool, badge: String?) -> [NSMenuItem] {
+    private func launcherItems(_ launcher: Launcher, badge: String?) -> [NSMenuItem] {
         let name = Apps.name(launcher.url)
-        let open = ClosureItem(name) {
-            NSWorkspace.shared.openApplication(at: launcher.url, configuration: NSWorkspace.OpenConfiguration())
-        }
-        open.image = menuIcon(launcher.url)
+        let open = ClosureItem(name) { openApp(launcher.url) }
+        open.image = NSWorkspace.shared.icon(forFile: launcher.url.path)
+        open.image?.size = NSSize(width: Config.menuIconSize, height: Config.menuIconSize)
         open.badge = badge.map(NSMenuItemBadge.init(string:))
         if launcher.pid != nil {
             open.state = .on
             open.onStateImage = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "running")?
                 .withSymbolConfiguration(.init(pointSize: Config.runningDotSize, weight: .regular))
         }
-        let pin = pinItem(launcher.url)
-        pin.title = isPinned ? "Remove \(name) from Favorites" : "Add \(name) to Favorites"
-        pin.image = open.image
-        pin.isAlternate = true
-        pin.keyEquivalentModifierMask = .option
-        return [open, pin]
+        let favorite = favoriteItem(launcher.url, name: name)
+        favorite.image = open.image
+        favorite.isAlternate = true
+        favorite.keyEquivalentModifierMask = .option
+        return [open, favorite]
     }
 
-    private func menuIcon(_ url: URL) -> NSImage {
-        let icon = NSWorkspace.shared.icon(forFile: url.path)
-        icon.size = NSSize(width: Config.menuIconSize, height: Config.menuIconSize)
-        return icon
-    }
-
-    private func pinItem(_ url: URL) -> ClosureItem {
+    private func favoriteItem(_ url: URL, name: String? = nil) -> ClosureItem {
         let index = pinned.firstIndex { Apps.isSameApp(url, $0) }
-        return ClosureItem(index == nil ? "Add to Favorites" : "Remove from Favorites") { [unowned self] in
+        let app = name.map { " \($0)" } ?? ""
+        return ClosureItem(index == nil ? "Add\(app) to Favorites" : "Remove\(app) from Favorites") { [unowned self] in
             if let index { pinned.remove(at: index) } else { pinned.append(url) }
             Apps.savePinned(pinned)
             refresh()

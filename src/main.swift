@@ -21,13 +21,14 @@ func printList() {
         for space in display.spaces {
             let label = space.desktop.map { "Desktop \($0)" } ?? "Full Screen"
             print("  \(label)\(space.id == display.current ? " (current)" : "") id=\(space.id)")
-            for window in space.icons {
+            for window in space.windowsByApp {
                 print("    \(Apps.name(window.pid)) #\(window.id) \(Windows.title(window) ?? "")")
             }
         }
     }
     let launchers = Apps.launchers(pinned: Apps.loadPinned(), displays: displays)
-    print("launchers: " + launchers.map { Apps.name($0.url) + ($0.pid == nil ? "" : "•") }.joined(separator: " "))
+    print("favorites: " + launchers.favorites.map { Apps.name($0.url) + ($0.pid == nil ? "" : "•") }.joined(separator: " "))
+    print("running without windows: " + launchers.running.map { Apps.name($0.url) }.joined(separator: " "))
     print("badges: \(Apps.badges())")
     print("stats: " + Stats.read().map(\.text).joined(separator: "  "))
     print("dock: \(DockControl.status)")

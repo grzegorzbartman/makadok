@@ -6,18 +6,20 @@ struct Launcher: Equatable {
 }
 
 enum Apps {
-    static func launchers(pinned: [URL], displays: [Display]) -> [Launcher] {
+    /// The favorites, then the running apps that are not favorites and have no window on any Space.
+    static func launchers(pinned: [URL], displays: [Display]) -> (favorites: [Launcher], running: [Launcher]) {
         let me = getpid()
         let withWindows = Set(displays.flatMap(\.spaces).flatMap(\.windows).map(\.pid))
-        let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != me }
-        var launchers = pinned.map { url in
-            Launcher(url: url, pid: running.first { isSameApp($0.bundleURL, url) }?.processIdentifier)
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != me }
+        let favorites = pinned.map { url in
+            Launcher(url: url, pid: apps.first { isSameApp($0.bundleURL, url) }?.processIdentifier)
         }
-        for app in running where !withWindows.contains(app.processIdentifier) {
-            guard let url = app.bundleURL, !pinned.contains(where: { isSameApp(url, $0) }) else { continue }
-            launchers.append(Launcher(url: url, pid: app.processIdentifier))
+        let running = apps.compactMap { app -> Launcher? in
+            guard !withWindows.contains(app.processIdentifier), let url = app.bundleURL,
+                  !pinned.contains(where: { isSameApp(url, $0) }) else { return nil }
+            return Launcher(url: url, pid: app.processIdentifier)
         }
-        return launchers
+        return (favorites, running)
     }
 
     // Safari runs from a Cryptex path while the Dock pins /Applications/Safari.app, so paths alone do not match.
@@ -71,4 +73,8 @@ enum Apps {
         }
         return badges
     }
+}
+
+func openApp(_ url: URL) {
+    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
 }

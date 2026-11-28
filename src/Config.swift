@@ -17,6 +17,7 @@ enum Config {
     static let pillIconPadding: CGFloat = 3
     static let currentSpaceFillAlpha: CGFloat = 0.12
     static let spaceSpacing: CGFloat = 6
+    static let statsGap: CGFloat = 16
     static let numberFontSize: CGFloat = 13
     static let badgeFontSize: CGFloat = 9
     static let badgeHeight: CGFloat = 13
@@ -36,6 +37,7 @@ enum Config {
     static let spaceSwitchTimeout: TimeInterval = 1
     static let titleBarGrabOffset: CGFloat = 4
     static let raiseDelay: TimeInterval = 0.2
+    static let returnDelay: TimeInterval = 0.1
     static let grabDelay: TimeInterval = 0.1
     static let dragSwitchDelay: TimeInterval = 0.5
     static let statsFontSize: CGFloat = 12

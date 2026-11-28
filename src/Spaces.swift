@@ -12,8 +12,8 @@ struct Space: Equatable {
     let windows: [SpaceWindow]
 
     /// Windows grouped by app, with apps and windows in the order they opened, so icons do not move on focus.
-    var icons: [SpaceWindow] {
-        let firstWindow = Dictionary(grouping: windows, by: \.pid).mapValues { $0.map(\.id).min()! }
+    var windowsByApp: [SpaceWindow] {
+        let firstWindow = Dictionary(windows.map { ($0.pid, $0.id) }, uniquingKeysWith: min)
         return windows.sorted { (firstWindow[$0.pid]!, $0.id) < (firstWindow[$1.pid]!, $1.id) }
     }
 }

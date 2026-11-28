@@ -11,9 +11,13 @@ final class Bar {
     let screen: NSScreen
     private let panel: NSPanel
     private let row = NSStackView()
-    private let appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), toolTip: "Apps") { _ in
-        NSWorkspace.shared.openApplication(at: Config.appsApp, configuration: NSWorkspace.OpenConfiguration())
+    private let appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), toolTip: { "Apps" }) { _ in
+        openApp(Config.appsApp)
     }
+    private let favoritesImage = NSImage(systemSymbolName: Config.favoritesSymbol, accessibilityDescription: "Favorites")!
+        .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
+            .applying(.init(hierarchicalColor: .labelColor)))!
+    private let separator = NSBox()
     private let statsView = StatsView()
     private unowned let controller: Controller
     private var shown: BarModel?
@@ -25,21 +29,26 @@ final class Bar {
         panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
+        // Opaque, so the Dock under the bar never shows through the glass.
+        panel.isOpaque = true
+        panel.backgroundColor = .windowBackgroundColor
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isMovable = false
 
         let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask)[0]
+        let missionControl = IconView(image: NSWorkspace.shared.icon(forFile: Config.missionControlApp.path), toolTip: { "Mission Control" }) { _ in
+            openApp(Config.missionControlApp)
+        }
         row.setViews([
+            IconView(image: NSImage(named: NSImage.trashEmptyName)!, toolTip: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
+            missionControl,
             statsView,
-            IconView(image: NSImage(named: NSImage.trashEmptyName)!, toolTip: "Trash") { _ in NSWorkspace.shared.open(trash) },
-            IconView(image: NSWorkspace.shared.icon(forFile: Config.missionControlApp.path), toolTip: "Mission Control") { _ in
-                NSWorkspace.shared.openApplication(at: Config.missionControlApp, configuration: NSWorkspace.OpenConfiguration())
-            },
         ], in: .trailing)
-        row.setCustomSpacing(Config.groupSpacing * 2, after: statsView)
+        row.setCustomSpacing(Config.statsGap, after: missionControl)
+        separator.boxType = .separator
+        separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
+        separator.heightAnchor.constraint(equalToConstant: Config.separatorHeight).isActive = true
 
         let glass = NSGlassEffectView()
         let content = NSView()
@@ -65,6 +74,7 @@ final class Bar {
             line.topAnchor.constraint(equalTo: content.topAnchor),
         ])
         panel.orderFrontRegardless()
+        makeSticky(panel.windowNumber)
     }
 
     func close() { panel.close() }
@@ -74,16 +84,9 @@ final class Bar {
     func show(_ model: BarModel) {
         guard model != shown else { return }
         shown = model
-        let favorites = NSImage(systemSymbolName: Config.favoritesSymbol, accessibilityDescription: "Favorites")!
-            .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
-                .applying(.init(hierarchicalColor: .labelColor)))!
-        let favoritesButton = IconView(image: favorites, toolTip: { "Favorites" }, badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
-            controller.showLaunchers(from: view)
+        let favoritesButton = IconView(image: favoritesImage, toolTip: { "Favorites" }, badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
+            controller.showFavorites(from: view)
         }
-        let separator = NSBox()
-        separator.boxType = .separator
-        separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
-        separator.heightAnchor.constraint(equalToConstant: Config.separatorHeight).isActive = true
         let spaces = model.display.spaces.map { spaceView($0, model) }
         row.setViews([appsButton, favoritesButton, separator] + spaces, in: .leading)
         row.setCustomSpacing(Config.groupSpacing, after: favoritesButton)
@@ -94,14 +97,14 @@ final class Bar {
     private func spaceView(_ space: Space, _ model: BarModel) -> SpaceView {
         let isCurrent = space.id == model.display.current
         let focused = isCurrent ? space.windows.first { $0.pid == model.frontmost } : nil
-        let ordered = space.icons
+        let ordered = space.windowsByApp
         let icons = ordered.enumerated().map { index, window in
             let name = Apps.name(window.pid)
             let isFirstOfApp = index == 0 || ordered[index - 1].pid != window.pid
             return IconView(image: NSRunningApplication(processIdentifier: window.pid)?.icon ?? NSImage(),
                             toolTip: { Windows.title(window).map { "\(name): \($0)" } ?? name },
                             dot: window == focused, badge: isFirstOfApp ? model.badges[name] : nil,
-                            menu: { [unowned controller] in controller.menu(for: window, in: space) }) { [unowned controller] _ in
+                            menu: { [unowned controller] in controller.menu(for: window, in: space, of: model.display) }) { [unowned controller] _ in
                 controller.focus(window)
             }
         }
@@ -119,10 +122,6 @@ final class IconView: NSView, NSViewToolTipOwner {
     private let onClick: (NSView) -> Void
     private let contextMenu: (() -> NSMenu)?
     private var hovering = false { didSet { needsDisplay = true } }
-
-    convenience init(image: NSImage, toolTip: String, onClick: @escaping (NSView) -> Void) {
-        self.init(image: image, toolTip: { toolTip }, onClick: onClick)
-    }
 
     init(image: NSImage, toolTip: @escaping () -> String, dot: Bool = false, badge: String? = nil,
          menu: (() -> NSMenu)? = nil, onClick: @escaping (NSView) -> Void) {
@@ -203,6 +202,7 @@ final class SpaceView: NSView {
         stack.spacing = Config.itemSpacing
         stack.edgeInsets = NSEdgeInsets(top: 0, left: number == nil ? Config.pillIconPadding : Config.pillNumberPadding,
                                         bottom: 0, right: isEmpty ? Config.pillNumberPadding : Config.pillIconPadding)
+        stack.setHuggingPriority(.required, for: .horizontal)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
@@ -211,7 +211,6 @@ final class SpaceView: NSView {
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
             heightAnchor.constraint(equalToConstant: Config.pillHeight),
         ])
-        setContentHuggingPriority(.required, for: .horizontal)
         toolTip = number.map { "Desktop \($0)" } ?? "Full Screen"
     }
 

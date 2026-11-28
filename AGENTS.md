@@ -51,9 +51,9 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 | `src/Windows.swift` | Focus a window, read titles, press **Switch to Desktop N**, move a window by dragging |
 | `src/DockControl.swift` | Save, change, and restore the Dock settings |
 | `src/Menu.swift` | Menu bar icon: version, update status, enable, permission, quit |
-| `src/Private.swift` | SkyLight and HIServices declarations, the window focus record |
+| `src/Private.swift` | SkyLight and HIServices declarations, the window focus record, the sticky Space |
 | `src/Config.swift` | Sizes, intervals, paths |
-| `tests/main.swift` | Tests for `Spaces.displays` and `Space.icons` |
+| `tests/main.swift` | Tests for `Spaces.displays`, `Space.windowsByApp`, and the bar layout |
 
 One refresh runs `Spaces.snapshot` and `Apps.badges`, then `Bar.show` for every screen.
 `Bar.show` rebuilds the views only when the `BarModel` changed. The refresh runs every second and on every
@@ -85,8 +85,13 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   just right of the zoom button, presses **Switch to Desktop N**, and releases after 0.5 s (Amethyst's
   method). Verified by the user on macOS 27.2.1. The user goes along with the window, so `Windows.move`
   then presses the shortcut of the desktop the user started on.
-- **An `NSStackView` stretches a view that has no intrinsic width.** `SpaceView` sets its horizontal hugging
-  priority to required, or the first Space fills the bar.
+- **An `NSStackView` stretches a view that has no intrinsic width.** A content hugging priority on such a
+  view does nothing. The inner stack of `SpaceView` and `StatsView` hugs its views at `.required`, or the first
+  Space fills the bar. `scripts/test.sh` lays the bar out offscreen and checks this.
+- **The bar must hide the Dock under it.** The panel is opaque, because Liquid Glass blurs whatever is under
+  the window, and the Dock icons showed through as colored spots. `makeSticky` moves the panel into a Space
+  of its own at absolute level 0 (SketchyBar's sticky bar), so it stays still while macOS animates a Space
+  switch. A panel that only joins all Spaces moves with the animation.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
   would read every key and need Accessibility for that.
 - **No titles and no focus without Accessibility.** Window titles come from `kAXTitleAttribute`. Focus uses

@@ -22,7 +22,7 @@ enum Windows {
 
     // Without SIP disabled, macOS moves another app's window to a Space only while the user drags it. So this
     // holds the window by its title bar, just right of the zoom button, and presses "Switch to Desktop N"
-    // (Amethyst's method). The user goes along, so afterwards the shortcut of returnDesktop takes them back.
+    // (Amethyst's method). The user goes along with the window.
     static func move(_ window: SpaceWindow, toDesktop number: Int, returnTo returnDesktop: Int?) -> Bool {
         guard let press = desktopShortcut(number),
               let element = axWindows(window.pid)[window.id],
@@ -30,15 +30,15 @@ enum Windows {
         else { return false }
         let grab = CGPoint(x: zoomFrame.maxX + Config.titleBarGrabOffset, y: zoomFrame.midY)
         let home = CGEvent(source: nil)?.location ?? grab
+        let start = DispatchTime.now()
         for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseDragged] { postMouse(type, at: grab) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Config.grabDelay) {
-            press()
-            DispatchQueue.main.asyncAfter(deadline: .now() + Config.dragSwitchDelay) {
-                postMouse(.leftMouseUp, at: grab)
-                CGWarpMouseCursorPosition(home)
-                guard let goBack = returnDesktop.flatMap(desktopShortcut) else { return }
-                DispatchQueue.main.asyncAfter(deadline: .now() + Config.grabDelay, execute: goBack)
-            }
+        DispatchQueue.main.asyncAfter(deadline: start + Config.grabDelay, execute: press)
+        DispatchQueue.main.asyncAfter(deadline: start + Config.grabDelay + Config.dragSwitchDelay) {
+            postMouse(.leftMouseUp, at: grab)
+            CGWarpMouseCursorPosition(home)
+        }
+        if let goBack = returnDesktop.flatMap(desktopShortcut) {
+            DispatchQueue.main.asyncAfter(deadline: start + Config.grabDelay + Config.dragSwitchDelay + Config.returnDelay, execute: goBack)
         }
         return true
     }
@@ -46,7 +46,7 @@ enum Windows {
     private static func desktopShortcut(_ number: Int) -> (() -> Void)? {
         let domain = "com.apple.symbolichotkeys" as CFString
         CFPreferencesAppSynchronize(domain)
-        guard (1...16).contains(number),
+        guard AXIsProcessTrusted(), (1...16).contains(number),
               let hotkeys = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, domain) as? [String: Any],
               let hotkey = hotkeys[String(117 + number)] as? [String: Any],
               hotkey["enabled"] as? Bool == true,
