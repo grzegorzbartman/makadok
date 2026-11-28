@@ -12,12 +12,11 @@ switch to its Space and bring its window to the front.
 
 - **Native Spaces.** makadok uses the desktops that macOS already has. It has no workspaces of its own and
   needs no tiling window manager.
-- **Windows end above the bar.** The bar is 40 pt tall and spans the full width of every screen. Maximized
-  windows, the green Fill button, and macOS window tiling all stop at the top edge of the bar. No window
-  manager such as Moom is needed.
+- **The bar replaces the Dock.** The bar is 40 pt tall and spans the full width of every screen. The system
+  Dock stays hidden.
 - **One permission.** makadok needs only **Device Control and Data Access**, which was called Accessibility
   before macOS 27. It needs no screen recording, so it shows app icons, not window thumbnails.
-- **Small enough to read.** makadok is about 1150 lines of Swift with no dependencies and no Xcode project.
+- **Small enough to read.** makadok is about 1300 lines of Swift with no dependencies and no Xcode project.
   The installer builds it from source on your Mac.
 
 ## Usage
@@ -72,22 +71,21 @@ Without the shortcuts, makadok can still switch to a desktop that has windows, b
 
 ## How makadok handles the Dock
 
-macOS cannot run without the Dock, because the Dock also runs Spaces and Mission Control. A visible Dock is
-also the only thing that makes macOS keep windows clear of the bottom of the screen. makadok therefore keeps
-the Dock visible at the bottom, makes it exactly as tall as the bar, and covers it with the bar.
-
-When makadok starts, it saves your values for these Dock settings and then changes them:
+macOS cannot run without the Dock, because the Dock also runs Spaces and Mission Control. makadok therefore
+hides the Dock. When makadok starts, it saves your values for these Dock settings and then changes them:
 
 | Setting | makadok sets |
 |---|---|
-| `autohide` | `false` |
-| `magnification` | `false` |
-| `orientation` | `bottom` |
-| `tilesize` | `20`, so the Dock reserves 40 pt |
+| `autohide` | `true` |
+| `autohide-delay` | `1000`, so the hidden Dock does not come back when the pointer reaches the edge |
 
 The Dock restarts once to apply them. Your pinned Dock apps stay in the Dock. **Disable Makadok**, **Quit
 Makadok**, `makadok-uninstall`, and `Makadok --restore` put your saved values back. When macOS stops makadok
 at logout, the Dock keeps the makadok values, so the Dock does not restart at every login.
+
+A hidden Dock reserves no space, so maximized windows and the green Fill button reach the bottom of the
+screen, under the bar. makadok does not resize windows. A visible Dock would keep windows above the bar, but
+it showed its own app names when the pointer moved over the bar.
 
 ## Requirements
 
@@ -152,7 +150,7 @@ apps, then restart makadok. There is no settings window.
 
 ## Troubleshooting
 
-**The Dock shows above the bar or windows go under the bar.** Check the Dock values with `Makadok --list`. The
+**The Dock shows up.** Check the Dock values with `Makadok --list`. The
 last lines show the Dock settings and the window list. The log is in `~/Library/Logs/Makadok.log`.
 
 **Clicks do nothing.** The permission is missing. Choose **Grant Accessibility…** in the menu bar menu. If

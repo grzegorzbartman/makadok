@@ -2,9 +2,7 @@ import AppKit
 
 enum Config {
     static let barHeight: CGFloat = 40
-    // A visible Dock reserves its tile size plus 20 pt at the bottom of the screen. Measured on macOS 27.2.1
-    // for tile sizes 16 to 42.
-    static let dockFrameOverTile: CGFloat = 20
+    static let dockAutohideDelay: Double = 1000
     static let cellSize: CGFloat = 32
     static let iconSize: CGFloat = 24
     static let dotSize: CGFloat = 4

@@ -1,12 +1,9 @@
 import AppKit
 
-// A visible Dock makes macOS stop maximized and tiled windows above it. The bar covers a Dock of its own height.
+// The Dock cannot be quit, so it autohides with a delay too long to trigger.
 enum DockControl {
     private static let domain = "com.apple.dock" as CFString
-    private static let wanted: [String: Any] = [
-        "autohide": false, "magnification": false, "orientation": "bottom",
-        "tilesize": Int(Config.barHeight - Config.dockFrameOverTile),
-    ]
+    private static let wanted: [String: Any] = ["autohide": true, "autohide-delay": Config.dockAutohideDelay]
 
     static func takeOver() {
         if !FileManager.default.fileExists(atPath: Config.dockBackupFile.path) {
@@ -40,7 +37,7 @@ enum DockControl {
         for (key, value) in changed { CFPreferencesSetAppValue(key as CFString, value as CFPropertyList, domain) }
         for key in removed { CFPreferencesSetAppValue(key as CFString, nil, domain) }
         CFPreferencesAppSynchronize(domain)
-        // CoreDockSetTileSize resizes the icons but keeps the old reserved area. Only a Dock restart applies it.
+        // The Dock reads autohide-delay only at launch.
         let killall = Process()
         killall.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
         killall.arguments = ["Dock"]

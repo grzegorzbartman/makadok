@@ -76,8 +76,8 @@ func SLSSpaceAddWindowsAndRemoveFromSpaces(_ cid: CGSConnectionID, _ sid: Int32,
 
 private var stickySpace: Int32 = 0
 
-// A window in a Space of its own at absolute level 0 stays still while macOS animates a Space switch, so the
-// Dock under the bar never shows (SketchyBar's sticky bar). A window that only joins all Spaces slides along.
+// A window in a Space of its own at absolute level 0 stays still while macOS animates a Space switch, like the
+// Dock (SketchyBar's sticky bar). A window that only joins all Spaces slides along.
 func makeSticky(_ windowNumber: Int) {
     if stickySpace == 0 {
         stickySpace = SLSSpaceCreate(cgsConnection, 1, 0)

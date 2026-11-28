@@ -60,7 +60,7 @@ enum Apps {
         }
     }
 
-    // The Dock keeps drawing badges while it sits under the bar, so its Accessibility tree still has them.
+    // Badges come from the Dock's Accessibility tree, which lists them while the Dock is hidden.
     static func badges() -> [String: String] {
         guard AXIsProcessTrusted(),
               let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first

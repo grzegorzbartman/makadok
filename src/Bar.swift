@@ -29,9 +29,8 @@ final class Bar {
         panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        // Opaque, so the Dock under the bar never shows through the glass.
-        panel.isOpaque = true
-        panel.backgroundColor = .windowBackgroundColor
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isMovable = false
@@ -77,7 +76,10 @@ final class Bar {
         makeSticky(panel.windowNumber)
     }
 
-    func close() { panel.close() }
+    func close() {
+        HoverLabel.hide()
+        panel.close()
+    }
 
     func showStats(_ stats: [Stat]) { statsView.show(stats) }
 
@@ -145,18 +147,19 @@ final class IconView: NSView {
         HoverLabel.show(label(), above: self)
     }
 
-    // A view rebuilt under a resting pointer gets no mouseEntered, so the first move shows its label.
+    // A view rebuilt under a resting pointer gets no mouseEntered, and AppKit may deliver a neighbor's
+    // mouseExited after this mouseEntered, so a move shows the label again when it belongs to another view.
     override func mouseMoved(with event: NSEvent) {
-        if !hovering { mouseEntered(with: event) }
+        if HoverLabel.owner !== self { mouseEntered(with: event) }
     }
 
     override func mouseExited(with event: NSEvent) {
         hovering = false
-        HoverLabel.hide()
+        HoverLabel.hide(from: self)
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow == nil && hovering { HoverLabel.hide() }
+        if newWindow == nil { HoverLabel.hide(from: self) }
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -241,9 +244,9 @@ final class SpaceView: NSView {
     }
 }
 
-// The Dock's own name label above a hovered icon. AppKit tooltips showed the text of a neighboring icon on
-// this non-activating panel.
+/// Names the hovered icon above the bar, the way the Dock names its icons.
 enum HoverLabel {
+    private(set) static weak var owner: NSView?
     private static let text: NSTextField = {
         let text = NSTextField(labelWithString: "")
         text.font = .systemFont(ofSize: Config.hoverLabelFontSize, weight: .medium)
@@ -263,6 +266,7 @@ enum HoverLabel {
         background.state = .active
         background.wantsLayer = true
         background.layer?.cornerRadius = Config.hoverLabelCornerRadius
+        background.layer?.masksToBounds = true
         background.addSubview(text)
         NSLayoutConstraint.activate([
             text.centerXAnchor.constraint(equalTo: background.centerXAnchor),
@@ -274,14 +278,22 @@ enum HoverLabel {
 
     static func show(_ string: String, above view: NSView) {
         guard let window = view.window, let screen = window.screen else { return }
+        owner = view
         text.stringValue = string
         let anchor = window.convertToScreen(view.convert(view.bounds, to: nil))
-        let width = min(text.intrinsicContentSize.width + 2 * Config.hoverLabelPadding, screen.frame.width)
+        let width = text.intrinsicContentSize.width + 2 * Config.hoverLabelPadding
         let x = min(max(anchor.midX - width / 2, screen.frame.minX), screen.frame.maxX - width)
         panel.setFrame(NSRect(x: x, y: window.frame.maxY + Config.hoverLabelGap, width: width, height: Config.hoverLabelHeight),
                        display: true)
         panel.orderFrontRegardless()
     }
 
-    static func hide() { panel.orderOut(nil) }
+    static func hide() {
+        owner = nil
+        panel.orderOut(nil)
+    }
+
+    static func hide(from view: NSView) {
+        if owner === view { hide() }
+    }
 }
