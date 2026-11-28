@@ -19,6 +19,14 @@ final class Tiler {
 
     func isTiled(_ space: Space) -> Bool { enabled.contains(space.uuid) }
 
+    func isFloating(_ window: CGWindowID, in space: Space) -> Bool {
+        desktops[space.uuid]?.floating.contains(window) == true
+    }
+
+    func hasTiledWindows(_ space: Space) -> Bool {
+        desktops[space.uuid]?.tiled.isEmpty == false
+    }
+
     func layout(_ space: Space) -> TileLayout? {
         isTiled(space) ? desktops[space.uuid, default: TiledDesktop()].layout : nil
     }

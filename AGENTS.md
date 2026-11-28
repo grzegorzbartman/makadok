@@ -118,6 +118,8 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   `makadok` posts the command as a distributed notification, and the running app, which holds the permission,
   runs it. `makadok list` reads Spaces and window frames without Accessibility, so an agent can check a layout.
 - **Apps with a minimum window size overlap their tile.** Safari stays at about 574 pt wide in a narrower tile.
+- **macOS 27 hides menu item images by default.** Set `preferredImageVisibility = .visible` on an item whose
+  image matters, such as a Move & Zoom frame or an app icon.
 - **Two apps cannot own the same hot key.** `RegisterEventHotKey` fails for a combo that Moom holds. The
   Windows menu reports the count.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap

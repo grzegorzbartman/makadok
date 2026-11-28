@@ -8,7 +8,7 @@ struct FrameAction {
     let combo: KeyCombo
 }
 
-enum TileCommand {
+enum TileCommand: Equatable {
     case focus(Direction), swap(Direction), layout(TileLayout), toggleFloat, toggleFloatAll, zoom, resize(CGFloat), balance, status
 }
 
@@ -129,33 +129,19 @@ final class Controller {
         popUp(menu, from: view)
     }
 
+    /// Move & Zoom on a desktop without tiling, the tiling commands on a tiled desktop, nothing on a fullscreen Space.
     func showWindowMenu(from view: NSView) {
         let menu = NSMenu()
-        for action in Config.frameActions {
-            let item = ClosureItem(action.name) { [unowned self] in run(.frame(action)) }
-            item.image = frameIcon(action.frame)
-            if bindings.contains(where: { $0.0 == action.combo && $0.1.isFrame }) {
-                item.keyEquivalent = keyEquivalent(action.combo.key)
-                item.keyEquivalentModifierMask = modifierFlags(action.combo.modifiers)
+        if let space = currentSpace(), let desktop = space.desktop {
+            if let layout = tiler.layout(space) {
+                addTilingItems(to: menu, space: space, desktop: desktop, layout: layout)
+            } else {
+                addMoveAndZoomItems(to: menu, desktop: desktop)
             }
-            menu.addItem(item)
-        }
-        menu.addItem(.separator())
-        let space = currentSpace()
-        let layout = space.flatMap(tiler.layout)
-        let tile = ClosureItem("Tile This Desktop") { [unowned self] in run(.tiling(.toggle)) }
-        tile.state = layout == nil ? .off : .on
-        tile.isEnabled = space?.desktop != nil
-        menu.addItem(tile)
-        let tilingItems: [(String, Command, Bool)] = [
-            ("Dwindle", .tile(.layout(.dwindle)), layout == .dwindle), ("Accordion", .tile(.layout(.accordion)), layout == .accordion),
-            ("Balance Sizes", .tile(.balance), false), ("Float All Windows", .tile(.toggleFloatAll), false),
-        ]
-        for (title, command, isOn) in tilingItems {
-            let item = ClosureItem(title) { [unowned self] in run(command) }
-            item.state = isOn ? .on : .off
-            item.isEnabled = layout != nil
-            menu.addItem(item)
+        } else {
+            let note = NSMenuItem(title: "No window management on a full-screen Space", action: nil, keyEquivalent: "")
+            note.isEnabled = false
+            menu.addItem(note)
         }
         if !takenKeys.isEmpty {
             menu.addItem(.separator())
@@ -164,6 +150,51 @@ final class Controller {
             menu.addItem(taken)
         }
         popUp(menu, from: view)
+    }
+
+    private func addMoveAndZoomItems(to menu: NSMenu, desktop: Int) {
+        menu.addItem(.sectionHeader(title: "Move & Zoom"))
+        for action in Config.frameActions {
+            let item = commandItem(action.name, .frame(action), combo: action.combo)
+            item.image = frameIcon(action.frame)
+            item.preferredImageVisibility = .visible
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(commandItem("Tile Desktop \(desktop)", .tiling(.on), combo: Config.toggleTilingKey))
+    }
+
+    private func addTilingItems(to menu: NSMenu, space: Space, desktop: Int, layout: TileLayout) {
+        menu.addItem(.sectionHeader(title: "Tiling · Desktop \(desktop)"))
+        for (title, value) in [("Dwindle", TileLayout.dwindle), ("Accordion", .accordion)] {
+            let item = tileItem(title, .layout(value))
+            item.state = layout == value ? .on : .off
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let focusedFloats = WindowFrame.focusedWindow().map { tiler.isFloating($0.window.id, in: space) } ?? false
+        menu.addItem(tileItem(focusedFloats ? "Tile Window" : "Float Window", .toggleFloat))
+        menu.addItem(tileItem("Zoom Window", .zoom))
+        menu.addItem(tileItem("Grow Window", .resize(Config.resizeStep)))
+        menu.addItem(tileItem("Shrink Window", .resize(-Config.resizeStep)))
+        menu.addItem(tileItem("Balance Sizes", .balance))
+        menu.addItem(tileItem(tiler.hasTiledWindows(space) ? "Float All Windows" : "Tile All Windows", .toggleFloatAll))
+        menu.addItem(.separator())
+        menu.addItem(commandItem("Stop Tiling Desktop \(desktop)", .tiling(.off), combo: Config.toggleTilingKey))
+    }
+
+    private func tileItem(_ title: String, _ command: TileCommand) -> NSMenuItem {
+        let combo = Config.tilingKeys.first { if case .tile(command) = $0.1 { true } else { false } }?.0
+        return commandItem(title, .tile(command), combo: combo)
+    }
+
+    private func commandItem(_ title: String, _ command: Command, combo: KeyCombo?) -> NSMenuItem {
+        let item = ClosureItem(title) { [unowned self] in run(command) }
+        if let combo, bindings.contains(where: { $0.0 == combo }) {
+            item.keyEquivalent = keyEquivalent(combo.key)
+            item.keyEquivalentModifierMask = modifierFlags(combo.modifiers)
+        }
+        return item
     }
 
     func menu(for window: SpaceWindow, in space: Space, of display: Display) -> NSMenu {
@@ -351,7 +382,8 @@ final class Controller {
         let letters: [Int: String] = [
             kVK_ANSI_A: "a", kVK_ANSI_C: "c", kVK_ANSI_D: "d", kVK_ANSI_E: "e", kVK_ANSI_F: "f", kVK_ANSI_G: "g",
             kVK_ANSI_L: "l", kVK_ANSI_M: "m", kVK_ANSI_P: "p", kVK_ANSI_R: "r", kVK_ANSI_S: "s", kVK_ANSI_T: "t",
-            kVK_ANSI_W: "w", kVK_ANSI_LeftBracket: "[", kVK_ANSI_RightBracket: "]",
+            kVK_ANSI_W: "w", kVK_ANSI_LeftBracket: "[", kVK_ANSI_RightBracket: "]", kVK_ANSI_B: "b",
+            kVK_ANSI_Slash: "/", kVK_ANSI_Comma: ",", kVK_ANSI_Minus: "-", kVK_ANSI_Equal: "=",
         ]
         return letters[key] ?? ""
     }
@@ -369,6 +401,7 @@ final class Controller {
         let open = ClosureItem(name) { openApp(launcher.url) }
         open.image = NSWorkspace.shared.icon(forFile: launcher.url.path)
         open.image?.size = NSSize(width: Config.menuIconSize, height: Config.menuIconSize)
+        open.preferredImageVisibility = .visible
         open.badge = badge.map(NSMenuItemBadge.init(string:))
         if launcher.pid != nil {
             open.state = .on
@@ -377,6 +410,7 @@ final class Controller {
         }
         let favorite = favoriteItem(launcher.url, name: name)
         favorite.image = open.image
+        favorite.preferredImageVisibility = .visible
         favorite.isAlternate = true
         favorite.keyEquivalentModifierMask = .option
         return [open, favorite]
@@ -390,12 +424,6 @@ final class Controller {
             Apps.savePinned(pinned)
             refresh()
         }
-    }
-}
-
-private extension Command {
-    var isFrame: Bool {
-        if case .frame = self { true } else { false }
     }
 }
 

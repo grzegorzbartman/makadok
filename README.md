@@ -34,8 +34,9 @@ The bar has six parts, from left to right:
    current desktop has a light gray background. An empty desktop shows only its number. A fullscreen app gets
    a group without a number.
 4. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
-5. **Windows button.** Opens the Move & Zoom actions and the tiling settings of the current desktop. See
-   [Window management](#window-management).
+5. **Windows button.** On a desktop without tiling, it lists the Move & Zoom actions and **Tile Desktop N**.
+   On a tiled desktop, it lists the layouts and the tiling commands with their shortcuts, and **Stop Tiling
+   Desktop N**. See [Window management](#window-management).
 6. **CPU, memory, and storage use.** The numbers match Activity Monitor and Finder, and update every 5
    seconds. A number turns red at 80% CPU, 80% memory, or 90% storage. Click them to open Activity Monitor.
 
@@ -95,7 +96,7 @@ Each window keeps a 6 pt gap to the screen edges, to its neighbors, and to the b
 | ⌃⌥P ⌃⌥L | Top or bottom half of the right quarter |
 | ⌃⌥R ⌃⌥T ⌃⌥F ⌃⌥G | Top left, top right, bottom left, or bottom right quarter |
 
-The Windows button on the bar lists the same actions.
+The Windows button on the bar lists the same actions with a picture of each frame, on desktops without tiling.
 
 ### Tiling
 
