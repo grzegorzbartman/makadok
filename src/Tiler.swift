@@ -44,7 +44,9 @@ final class Tiler {
 
     func perform(_ command: TileCommand, in space: Space) {
         let displays = Spaces.snapshot()
-        guard var desk = desktops[space.uuid], let display = displays.first(where: { $0.current == space.id }) else { return }
+        guard var desk = desktops[space.uuid], let display = displays.first(where: { $0.current == space.id }) else {
+            return log("tiling: desktop \(space.desktop ?? 0) is not tiled or not current")
+        }
         let focused = WindowFrame.focusedWindow()?.window.id
         let area = WindowFrame.workArea(of: screen(of: display))
         let aspect = area.width / area.height
@@ -80,6 +82,14 @@ final class Tiler {
             }
         case .balance:
             desk.root = desk.root?.balanced
+        case .status:
+            let names = { (ids: [CGWindowID]) in
+                ids.map { id in "\(space.windows.first { $0.id == id }.map { Apps.name($0.pid) } ?? "gone") #\(id)" }
+                    .joined(separator: ", ")
+            }
+            return log("tiling status, desktop \(space.desktop ?? 0): \(desk.layout), tiled [\(names(desk.tiled))], "
+                + "floating [\(names(Array(desk.floating)))], zoomed \(desk.zoomed.map { names([$0]) } ?? "none"), "
+                + "not tileable [\(names(space.windows.map(\.id).filter { !desk.tiled.contains($0) && !desk.floating.contains($0) }))]")
         }
         desktops[space.uuid] = desk
         update(displays, force: true)

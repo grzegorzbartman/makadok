@@ -9,7 +9,7 @@ struct FrameAction {
 }
 
 enum TileCommand {
-    case focus(Direction), swap(Direction), layout(TileLayout), toggleFloat, toggleFloatAll, zoom, resize(CGFloat), balance
+    case focus(Direction), swap(Direction), layout(TileLayout), toggleFloat, toggleFloatAll, zoom, resize(CGFloat), balance, status
 }
 
 enum Switch {

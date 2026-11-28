@@ -15,6 +15,7 @@ enum CLI {
       tile on | off | toggle       tiling for the current desktop
       tile focus|swap left|right|up|down
       tile dwindle | accordion | float | float-all | zoom | grow | shrink | balance
+      tile status                  write the current desktop's layout to ~/Library/Logs/Makadok.log
       help                         this text
 
     Commands other than list, restore, and help go to the running app, which acts on the focused window.
@@ -69,6 +70,7 @@ extension Command {
         case ("tile", "grow"): (command, length) = (.tile(.resize(Config.resizeStep)), 2)
         case ("tile", "shrink"): (command, length) = (.tile(.resize(-Config.resizeStep)), 2)
         case ("tile", "balance"): (command, length) = (.tile(.balance), 2)
+        case ("tile", "status"): (command, length) = (.tile(.status), 2)
         default: (command, length) = (nil, 0)
         }
         guard let command, words.count == length else { return nil }

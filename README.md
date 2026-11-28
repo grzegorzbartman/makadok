@@ -122,7 +122,8 @@ above the tiles. These shortcuts work only on a tiled desktop:
 | ⌥B | Balance all splits |
 
 Drag a tiled window onto another to swap them. Drag a window edge to move the split. A Move & Zoom shortcut
-on a tiled desktop takes the window out of the tiles first.
+on a tiled desktop takes the window out of the tiles first, so the window floats. Press ⌥F to tile it again.
+`makadok tile status` writes which windows float to `~/Library/Logs/Makadok.log`.
 
 These shortcuts work on every desktop:
 
@@ -152,6 +153,7 @@ makadok move-to-desktop 2  # also: move-to-desktop next, move-to-desktop previou
 makadok frame left-half    # any Move & Zoom action, named in lowercase with dashes
 makadok tile on            # also: off, toggle
 makadok tile swap left     # also: focus, dwindle, accordion, float, float-all, zoom, grow, shrink, balance
+makadok tile status        # writes the tiled, floating, and zoomed windows to the log
 ```
 
 Run `makadok help` for the full list.
