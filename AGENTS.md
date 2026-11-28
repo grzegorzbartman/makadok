@@ -2,8 +2,9 @@
 
 Read this file before you change anything.
 
-makadok replaces the macOS Dock with a 40 pt bar along the bottom of every screen. The bar shows pinned apps,
-the native macOS Spaces with the apps that have windows on each one, Trash, and Mission Control. A click on an
+makadok replaces the macOS Dock with a 40 pt bar along the bottom of every screen. The bar shows an Apps button
+with the pinned apps in a menu, the native macOS Spaces with the apps that have windows on each one, Trash, and
+Mission Control. ⌥1 to ⌥0 switch desktops. A click on an
 app icon switches to that Space and focuses the window. The project is worth having because it uses native
 Spaces, keeps windows above the bar without a window manager, stays small, and asks for one permission.
 
@@ -12,8 +13,8 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 1. **Ask for one permission, Accessibility.** On macOS 27 it is **System Settings → Privacy & Security →
    Device Control and Data Access**. Never add screen capture, camera, microphone, or audio APIs, and never
    add `NS…UsageDescription` keys. `scripts/check-permissions.sh` enforces this rule in CI.
-2. **Never need SIP disabled.** Space switching uses only what works with SIP on: focusing a window and the
-   user's **Switch to Desktop N** shortcut. Do not inject into the Dock or call
+2. **Never need SIP disabled.** Space switching uses only what works with SIP on: the user's **Switch to
+   Desktop N** shortcut, and focusing a window. Do not inject into the Dock or call
    `CGSManagedDisplaySetCurrentSpace`.
 3. **Give the Dock settings back.** `DockControl.takeOver` saves the user's values once in
    `~/Library/Application Support/Makadok/dock-backup.plist`. **Disable Makadok**, **Quit Makadok**,
@@ -30,17 +31,19 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 10. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makadok`). macOS keys the permission to
     it.
 11. **Keep tunable values in `src/Config.swift`.**
-12. **Keep the Swift code to about 1000 lines.** `wc -l src/*.swift` counts them. It is about 880 today.
+12. **Keep the Swift code to about 1000 lines.** `wc -l src/*.swift` counts them. It is about 970 today.
+13. **Keep the bar for Spaces.** Pinned apps live in the Apps button menu, not as icons on the bar.
 
 ## Code map
 
 | File | Responsibility |
 |---|---|
 | `src/main.swift` | Entry point, `--list`, `--restore`, log, permission prompt |
-| `src/Controller.swift` | Refresh loop, bars per screen, click and menu actions, enable and disable |
+| `src/Controller.swift` | Refresh loop, bars per screen, click and menu actions, Apps menu, enable and disable |
+| `src/Hotkeys.swift` | ⌥1 to ⌥0 through Carbon `RegisterEventHotKey` |
 | `src/Bar.swift` | The bar panel, `IconView`, `SpaceView` |
 | `src/Spaces.swift` | Model: `Display` → `Space` → `SpaceWindow`, read from the window server |
-| `src/Apps.swift` | Pinned apps file, Dock import, launchers, badges from the Dock's Accessibility tree |
+| `src/Apps.swift` | Pinned apps file, Dock import, launcher list, badges from the Dock's Accessibility tree |
 | `src/Windows.swift` | Focus a window, read a title, press **Switch to Desktop N** |
 | `src/DockControl.swift` | Save, change, and restore the Dock settings |
 | `src/Menu.swift` | Menu bar icon: version, update status, enable, permission, quit |
@@ -48,7 +51,7 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 | `src/Config.swift` | Sizes, intervals, paths |
 | `tests/main.swift` | Tests for `Spaces.displays` and `Space.apps` |
 
-One refresh runs `Spaces.snapshot`, `Apps.launchers`, and `Apps.badges`, then `Bar.show` for every screen.
+One refresh runs `Spaces.snapshot` and `Apps.badges`, then `Bar.show` for every screen.
 `Bar.show` rebuilds the views only when the `BarModel` changed. The refresh runs every second and on every
 `NSWorkspace` Space and app notification.
 
@@ -69,6 +72,12 @@ Verified on macOS 27.2.1. Do not "fix" them away.
 - **The bar sits one level above the Dock** (`kCGDockWindowLevel + 1`, layer 21). The Dock window is layer 20.
 - **Linking SkyLight prints an `ld` warning about `SwiftUICore`.** It is harmless and is not a Swift warning,
   so `-warnings-as-errors` passes.
+- **Fronting a process does not switch to a window on another Space.** Verified with Sublime Text. macOS
+  gives no Accessibility element for a window on another Space, so `kAXRaiseAction` cannot run either.
+  `Controller.focus` presses **Switch to Desktop N** first and focuses the window on
+  `activeSpaceDidChangeNotification`, with a 1 s fallback.
+- **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
+  would read every key and need Accessibility for that.
 - **No titles and no focus without Accessibility.** Window titles come from `kAXTitleAttribute`. Focus uses
   `_SLPSSetFrontProcessWithOptions`, the key-window record, and `kAXRaiseAction`.
 - **The permission is tied to the signature.** An ad-hoc build loses the grant on every rebuild. See the
@@ -101,9 +110,10 @@ the user's real setup.
    second.
 4. A click on an app icon on another Space switches to that Space and focuses that window.
 5. An app with two windows on one Space shows a window menu on click.
-6. A click on an empty desktop number switches to it when **Switch to Desktop N** is on.
-7. Right-click **Keep in Makadok** and **Remove from Makadok** update the pinned apps and
-   `~/.config/makadok/pinned`.
+6. A click on an empty desktop number switches to it when **Switch to Desktop N** is on. ⌥ and that digit
+   do the same.
+7. The Apps button menu lists the pinned apps. Holding ⌥ shows **Remove from Makadok**, and right-click
+   **Keep in Makadok** on a Space icon adds an app. Both update `~/.config/makadok/pinned`.
 8. **Disable Makadok** hides the bar and gives the Dock its old size. **Enable Makadok** brings the bar back.
 9. The bar is readable in light and dark mode, and stays off fullscreen Spaces.
 

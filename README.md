@@ -6,7 +6,7 @@ switch to its Space and bring its window to the front.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
-│ ⊞ │ Finder Safari Mail Notes … │ [1 Safari Ghostty Cursor] [2 Messages Mail] [3]  │ 🗑 ⊞ │
+│ ⊞ │ [1 Safari Ghostty Cursor] [2 Messages Mail] [3 Sublime Text]  4               │ 🗑 ⊞ │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -17,44 +17,49 @@ switch to its Space and bring its window to the front.
   manager such as Moom is needed.
 - **One permission.** makadok needs only **Device Control and Data Access**, which was called Accessibility
   before macOS 27. It needs no screen recording, so it shows app icons, not window thumbnails.
-- **Small enough to read.** makadok is about 880 lines of Swift with no dependencies and no Xcode project.
+- **Small enough to read.** makadok is about 970 lines of Swift with no dependencies and no Xcode project.
   The installer builds it from source on your Mac.
 
 ## Usage
 
-The bar has four parts, from left to right:
+The bar has three parts, from left to right:
 
-1. **Apps button.** Opens the macOS Apps launcher.
-2. **Pinned apps.** The apps you keep in the bar, followed by running apps that have no window on any
-   Space. A dot under an icon means that the app is running. On the first start, makadok copies the pinned
-   apps from your Dock.
-3. **Spaces.** One pill per desktop, numbered like Mission Control numbers them. The current desktop is
+1. **Apps button.** Opens a menu with your pinned apps, then the running apps that have no window on any
+   Space, then the macOS Apps launcher. A dot beside an app means that it is running. On the first start,
+   makadok copies the pinned apps from your Dock.
+2. **Spaces.** One pill per desktop, numbered like Mission Control numbers them. The current desktop is
    filled with your accent color. A desktop with windows shows the icons of its apps. An empty desktop shows
    only its number. A fullscreen app gets a pill without a number.
-4. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
+3. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
 
 | Action | What happens |
 |---|---|
 | Click an app icon in a Space | Switch to that Space and focus the app's window |
 | Click an app icon that has several windows on that Space | Pick a window from a menu |
 | Click a Space number | Switch to that Space |
-| Click a pinned app | Open the app, or bring it to the front if it is running |
-| Right-click an app icon | Pick a window, keep the app in makadok or remove it, or quit the app |
+| Press ⌥1 to ⌥9, or ⌥0 for desktop 10 | Switch to that desktop |
+| Click an app in the Apps menu | Open the app, or bring it to the front if it is running |
+| Hold ⌥ in the Apps menu | Each app changes to **Remove from Makadok** or **Keep in Makadok** |
+| Right-click an app icon in a Space | Pick a window, keep the app in makadok or remove it, or quit the app |
 
-App icons show the same badges as the Dock, such as the unread count in Mail.
+App icons show the same badges as the Dock, such as the unread count in Mail. A red dot on the Apps button
+means that an app in its menu has a badge.
+
+The ⌥ number shortcuts replace the characters that ⌥ and a digit type, such as `¡` and `™`, in every app.
 
 The menu bar icon has the version, the update status, **Disable Makadok**, and **Quit Makadok**. Disable and
 Quit hide the bar and put your Dock settings back.
 
-### Switch to an empty desktop
+### Turn on the desktop shortcuts
 
-macOS has no API that switches to a Space. To switch to a desktop that has no windows, makadok presses the
-**Switch to Desktop N** shortcut for you. Turn these shortcuts on:
+macOS has no API that switches to a Space. makadok switches by pressing the **Switch to Desktop N** shortcut
+for you, for a click on a desktop number, for ⌥ and a digit, and for a click on a window on another desktop.
+Turn these shortcuts on:
 
 1. Open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**.
 2. Turn on **Switch to Desktop 1** and the shortcuts for your other desktops.
 
-A desktop with windows works without the shortcuts. makadok then focuses the front window on that desktop.
+Without the shortcuts, makadok can still switch to a desktop that has windows, but not with every app.
 
 ## How makadok handles the Dock
 

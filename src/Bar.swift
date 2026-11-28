@@ -1,17 +1,16 @@
 import AppKit
 
 struct BarModel: Equatable {
-    let launchers: [Launcher]
     let display: Display
     let frontmost: pid_t?
     let badges: [String: String]
+    let launcherHasBadge: Bool
 }
 
 final class Bar {
     let screen: NSScreen
     private let panel: NSPanel
     private let row = NSStackView()
-    private let appsButton: IconView
     private unowned let controller: Controller
     private var shown: BarModel?
 
@@ -28,9 +27,6 @@ final class Bar {
         panel.hidesOnDeactivate = false
         panel.isMovable = false
 
-        appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), toolTip: "Apps") { _ in
-            NSWorkspace.shared.openApplication(at: Config.appsApp, configuration: NSWorkspace.OpenConfiguration())
-        }
         let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask)[0]
         row.setViews([
             IconView(image: NSImage(named: NSImage.trashEmptyName)!, toolTip: "Trash") { _ in NSWorkspace.shared.open(trash) },
@@ -70,22 +66,19 @@ final class Bar {
     func show(_ model: BarModel) {
         guard model != shown else { return }
         shown = model
-        let launchers = model.launchers.map { launcher in
-            let name = Apps.name(launcher.url)
-            return IconView(image: NSWorkspace.shared.icon(forFile: launcher.url.path), toolTip: name,
-                            dot: launcher.pid != nil, badge: model.badges[name],
-                            menu: { [unowned controller] in controller.menu(for: launcher) }) { [unowned controller] _ in
-                controller.open(launcher)
-            }
+        let symbol = NSImage(systemSymbolName: Config.launcherSymbol, accessibilityDescription: "Apps")!
+            .withSymbolConfiguration(.init(pointSize: Config.launcherSymbolSize, weight: .medium)
+                .applying(.init(hierarchicalColor: .labelColor)))!
+        let launcherButton = IconView(image: symbol, toolTip: "Apps", badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
+            controller.showLaunchers(from: view)
         }
         let separator = NSBox()
         separator.boxType = .separator
         separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
         separator.heightAnchor.constraint(equalToConstant: Config.separatorHeight).isActive = true
-        row.setViews([appsButton] + launchers + [separator] + model.display.spaces.map { spaceView($0, model) }, in: .leading)
-        for view in [appsButton, launchers.last ?? appsButton, separator] {
-            row.setCustomSpacing(Config.groupSpacing, after: view)
-        }
+        row.setViews([launcherButton, separator] + model.display.spaces.map { spaceView($0, model) }, in: .leading)
+        row.setCustomSpacing(Config.groupSpacing, after: launcherButton)
+        row.setCustomSpacing(Config.groupSpacing, after: separator)
     }
 
     private func spaceView(_ space: Space, _ model: BarModel) -> SpaceView {
