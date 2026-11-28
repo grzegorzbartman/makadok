@@ -5,10 +5,10 @@ Spaces, the desktops from Mission Control, and the apps that have windows on eac
 switch to its Space and bring its window to the front.
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────────┐
-│ ⊞ ☆ │ (1 Safari Safari Ghostty)  2 Messages Mail  3 Sublime  4   CPU 9%  RAM 22/32 GB  SSD 855/995 GB 🗑 ⊞ │
-└──────────────────────────────────────────────────────────────────────────────────────┘
+Apps Favorites │ (1 Safari Safari Ghostty)  2 Messages Mail  3 Sublime  4     CPU 9%  22/32 GB  855/995 GB  Trash  Mission Control
 ```
+
+The current desktop, 1 here, has a light gray background.
 
 - **Native Spaces.** makadok uses the desktops that macOS already has. It has no workspaces of its own and
   needs no tiling window manager.
@@ -28,8 +28,9 @@ The bar has five parts, from left to right:
    any Space. A dot beside an app means that it is running. On the first start, makadok copies the pinned
    apps from your Dock into the favorites.
 3. **Spaces.** One group per desktop, numbered like Mission Control numbers them, with one icon per window.
-   Two Safari windows show two Safari icons. Hover over an icon to see the window title. The current desktop has a light gray background. An empty desktop shows only its
-   number. A fullscreen app gets a group without a number.
+   Two Safari windows show two Safari icons. Hover over an icon to see the app name and window title. The
+   current desktop has a light gray background. An empty desktop shows only its number. A fullscreen app gets
+   a group without a number.
 4. **CPU, memory, and storage use.** The numbers match Activity Monitor and Finder, and update every 5
    seconds. A number turns red at 80% CPU, 80% memory, or 90% storage. Click them to open Activity Monitor.
 5. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
@@ -61,8 +62,7 @@ Quit hide the bar and put your Dock settings back.
 
 macOS has no API that switches to a Space. makadok switches by pressing the **Switch to Desktop N** shortcut
 for you: for a click on a desktop number, for ⌥ and a digit, for a click on a window on another desktop, and
-for **Move to Desktop N**.
-Turn these shortcuts on:
+for **Move to Desktop N**. Turn these shortcuts on:
 
 1. Open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**.
 2. Turn on **Switch to Desktop 1** and the shortcuts for your other desktops.
@@ -150,8 +150,8 @@ apps, then restart makadok. There is no settings window.
 
 ## Troubleshooting
 
-**The Dock shows up.** Check the Dock values with `Makadok --list`. The
-last lines show the Dock settings and the window list. The log is in `~/Library/Logs/Makadok.log`.
+**The Dock shows up.** Run `~/Applications/Makadok.app/Contents/MacOS/Makadok --list`. Its `dock:` line
+shows the Dock settings. The log is in `~/Library/Logs/Makadok.log`.
 
 **Clicks do nothing.** The permission is missing. Choose **Grant Accessibility…** in the menu bar menu. If
 the switch is already on but clicks still do nothing, the switch belongs to an older build. Reset it:
@@ -176,7 +176,7 @@ makadok.
 git clone https://github.com/grzegorzbartman/makadok.git
 cd makadok
 ./build.sh              # → build/Makadok.app
-scripts/test.sh         # model tests
+scripts/test.sh         # model and bar layout tests
 ./install.sh            # install this checkout as it is
 ```
 
