@@ -107,6 +107,9 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   `Config.ownChangeQuietTime` after it sets frames, or a layout would start another layout.
 - **Tiling assumes "Displays have separate Spaces".** With the setting off, macOS reports one display named
   "Main", and the tiler lays out its windows on the main screen only. Not fixed yet.
+- **`CGRect(x: 1 / 2, ...)` is integer division.** CGRect has an `Int` initializer, so all-integer literals
+  pick it and `1 / 2` becomes 0. Write Move & Zoom fractions through `unit(_:_:_:_:)` in `Config.swift`. A test
+  checks every configured action.
 - **Two apps cannot own the same hot key.** `RegisterEventHotKey` fails for a combo that Moom holds. The
   Windows menu reports the count.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
