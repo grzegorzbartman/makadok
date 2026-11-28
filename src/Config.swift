@@ -27,6 +27,11 @@ enum Config {
     static let edgePadding: CGFloat = 8
     static let separatorHeight: CGFloat = 22
     static let menuOffset: CGFloat = 6
+    static let hoverLabelFontSize: CGFloat = 13
+    static let hoverLabelHeight: CGFloat = 24
+    static let hoverLabelPadding: CGFloat = 10
+    static let hoverLabelCornerRadius: CGFloat = 7
+    static let hoverLabelGap: CGFloat = 6
     static let favoritesSymbol = "star"
     static let favoritesSymbolSize: CGFloat = 16
     static let menuIconSize: CGFloat = 18

@@ -41,7 +41,7 @@ NSLayoutConstraint.activate([
     row.topAnchor.constraint(equalTo: content.topAnchor), row.bottomAnchor.constraint(equalTo: content.bottomAnchor),
 ])
 let spaceViews = [3, 0].map { count in
-    SpaceView(number: 1, isCurrent: count > 0, icons: (0..<count).map { _ in IconView(image: NSImage(), toolTip: { "" }) { _ in } }) {}
+    SpaceView(number: 1, isCurrent: count > 0, icons: (0..<count).map { _ in IconView(image: NSImage(), label: { "" }) { _ in } }) {}
 }
 let stats = StatsView()
 stats.show(Stats.read())

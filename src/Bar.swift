@@ -11,7 +11,7 @@ final class Bar {
     let screen: NSScreen
     private let panel: NSPanel
     private let row = NSStackView()
-    private let appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), toolTip: { "Apps" }) { _ in
+    private let appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), label: { "Apps" }) { _ in
         openApp(Config.appsApp)
     }
     private let favoritesImage = NSImage(systemSymbolName: Config.favoritesSymbol, accessibilityDescription: "Favorites")!
@@ -37,11 +37,11 @@ final class Bar {
         panel.isMovable = false
 
         let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask)[0]
-        let missionControl = IconView(image: NSWorkspace.shared.icon(forFile: Config.missionControlApp.path), toolTip: { "Mission Control" }) { _ in
+        let missionControl = IconView(image: NSWorkspace.shared.icon(forFile: Config.missionControlApp.path), label: { "Mission Control" }) { _ in
             openApp(Config.missionControlApp)
         }
         row.setViews([
-            IconView(image: NSImage(named: NSImage.trashEmptyName)!, toolTip: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
+            IconView(image: NSImage(named: NSImage.trashEmptyName)!, label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
             missionControl,
             statsView,
         ], in: .trailing)
@@ -84,7 +84,7 @@ final class Bar {
     func show(_ model: BarModel) {
         guard model != shown else { return }
         shown = model
-        let favoritesButton = IconView(image: favoritesImage, toolTip: { "Favorites" }, badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
+        let favoritesButton = IconView(image: favoritesImage, label: { "Favorites" }, badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
             controller.showFavorites(from: view)
         }
         let spaces = model.display.spaces.map { spaceView($0, model) }
@@ -102,7 +102,7 @@ final class Bar {
             let name = Apps.name(window.pid)
             let isFirstOfApp = index == 0 || ordered[index - 1].pid != window.pid
             return IconView(image: NSRunningApplication(processIdentifier: window.pid)?.icon ?? NSImage(),
-                            toolTip: { Windows.title(window).map { "\(name): \($0)" } ?? name },
+                            label: { Windows.title(window).map { "\(name): \($0)" } ?? name },
                             dot: window == focused, badge: isFirstOfApp ? model.badges[name] : nil,
                             menu: { [unowned controller] in controller.menu(for: window, in: space, of: model.display) }) { [unowned controller] _ in
                 controller.focus(window)
@@ -116,26 +116,25 @@ final class Bar {
 
 final class IconView: NSView {
     private let image: NSImage
-    private let toolTipText: () -> String
+    private let label: () -> String
     private let dot: Bool
     private let badge: String?
     private let onClick: (NSView) -> Void
     private let contextMenu: (() -> NSMenu)?
     private var hovering = false { didSet { needsDisplay = true } }
 
-    init(image: NSImage, toolTip: @escaping () -> String, dot: Bool = false, badge: String? = nil,
+    init(image: NSImage, label: @escaping () -> String, dot: Bool = false, badge: String? = nil,
          menu: (() -> NSMenu)? = nil, onClick: @escaping (NSView) -> Void) {
         self.image = image
-        self.toolTipText = toolTip
+        self.label = label
         self.dot = dot
         self.badge = badge
         self.contextMenu = menu
         self.onClick = onClick
         super.init(frame: NSRect(x: 0, y: 0, width: Config.cellSize, height: Config.cellSize))
-        self.toolTip = toolTip()
         widthAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
         heightAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
 
     required init?(coder: NSCoder) { nil }
@@ -143,12 +142,30 @@ final class IconView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) {
         hovering = true
-        toolTip = toolTipText()
+        HoverLabel.show(label(), above: self)
     }
-    override func mouseExited(with event: NSEvent) { hovering = false }
-    override func mouseDown(with event: NSEvent) { onClick(self) }
+
+    // A view rebuilt under a resting pointer gets no mouseEntered, so the first move shows its label.
+    override func mouseMoved(with event: NSEvent) {
+        if !hovering { mouseEntered(with: event) }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hovering = false
+        HoverLabel.hide()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil && hovering { HoverLabel.hide() }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        HoverLabel.hide()
+        onClick(self)
+    }
 
     override func rightMouseDown(with event: NSEvent) {
+        HoverLabel.hide()
         guard let menu = contextMenu?() else { return }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
@@ -210,7 +227,6 @@ final class SpaceView: NSView {
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
             heightAnchor.constraint(equalToConstant: Config.pillHeight),
         ])
-        toolTip = number.map { "Desktop \($0)" } ?? "Full Screen"
     }
 
     required init?(coder: NSCoder) { nil }
@@ -223,4 +239,49 @@ final class SpaceView: NSView {
         NSColor.labelColor.withAlphaComponent(Config.currentSpaceFillAlpha).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: Config.pillCornerRadius, yRadius: Config.pillCornerRadius).fill()
     }
+}
+
+// The Dock's own name label above a hovered icon. AppKit tooltips showed the text of a neighboring icon on
+// this non-activating panel.
+enum HoverLabel {
+    private static let text: NSTextField = {
+        let text = NSTextField(labelWithString: "")
+        text.font = .systemFont(ofSize: Config.hoverLabelFontSize, weight: .medium)
+        text.translatesAutoresizingMaskIntoConstraints = false
+        return text
+    }()
+
+    private static let panel: NSPanel = {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.level = .popUpMenu
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.ignoresMouseEvents = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle]
+        let background = NSVisualEffectView()
+        background.material = .toolTip
+        background.state = .active
+        background.wantsLayer = true
+        background.layer?.cornerRadius = Config.hoverLabelCornerRadius
+        background.addSubview(text)
+        NSLayoutConstraint.activate([
+            text.centerXAnchor.constraint(equalTo: background.centerXAnchor),
+            text.centerYAnchor.constraint(equalTo: background.centerYAnchor),
+        ])
+        panel.contentView = background
+        return panel
+    }()
+
+    static func show(_ string: String, above view: NSView) {
+        guard let window = view.window, let screen = window.screen else { return }
+        text.stringValue = string
+        let anchor = window.convertToScreen(view.convert(view.bounds, to: nil))
+        let width = min(text.intrinsicContentSize.width + 2 * Config.hoverLabelPadding, screen.frame.width)
+        let x = min(max(anchor.midX - width / 2, screen.frame.minX), screen.frame.maxX - width)
+        panel.setFrame(NSRect(x: x, y: window.frame.maxY + Config.hoverLabelGap, width: width, height: Config.hoverLabelHeight),
+                       display: true)
+        panel.orderFrontRegardless()
+    }
+
+    static func hide() { panel.orderOut(nil) }
 }

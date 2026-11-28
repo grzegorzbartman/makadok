@@ -78,12 +78,10 @@ final class StatsView: NSStackView {
     init() {
         super.init(frame: .zero)
         spacing = Config.statsSpacing
-        toolTip = "Open Activity Monitor"
         setHuggingPriority(.required, for: .horizontal)
         for (symbol, name) in Stats.slots {
             let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: name)!
                 .withSymbolConfiguration(.init(pointSize: Config.statsFontSize, weight: .medium))!)
-            icon.toolTip = name
             let label = NSTextField(labelWithString: "")
             label.font = .monospacedDigitSystemFont(ofSize: Config.statsFontSize, weight: .medium)
             addArrangedSubview(icon)
