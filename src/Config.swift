@@ -110,7 +110,8 @@ enum Config {
         "com.apple.finder", "com.apple.Preview", "com.apple.Passwords", "com.apple.Home", "com.apple.findmy",
         "com.electron.dockerdesktop",
     ]
-    static let windowsSymbol = "rectangle.split.2x1"
+    static let windowsSymbol = "rectangle.on.rectangle"
+    static let tiledWindowsSymbol = "rectangle.split.2x2"
     static let menuFrameIconSize = NSSize(width: 22, height: 14)
     static let hotkeySignature: OSType = 0x6D6B_646B
     static let spaceSwitchTimeout: TimeInterval = 1

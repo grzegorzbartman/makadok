@@ -16,8 +16,8 @@ jobs:
         run: scripts/check-permissions.sh
 
   build:
-    # Needs Xcode with the macOS 27 SDK. If this image lacks it, pin a newer macos-* image.
-    runs-on: macos-latest
+    # makadok uses macOS 27 APIs, and macos-latest still ships the macOS 26 SDK.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
       - name: SDK version

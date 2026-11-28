@@ -343,7 +343,8 @@ final class Controller {
         let launcherHasBadge = (launchers.favorites + launchers.running).contains { badges[Apps.name($0.url)] != nil }
         for bar in bars {
             guard let display = displays.first(where: { $0.uuid == bar.screen.uuid }) ?? displays.first else { continue }
-            bar.show(BarModel(display: display, frontmost: frontmost, badges: badges, launcherHasBadge: launcherHasBadge))
+            let isTiled = display.currentSpace.map(tiler.isTiled) ?? false
+            bar.show(BarModel(display: display, isTiled: isTiled, frontmost: frontmost, badges: badges, launcherHasBadge: launcherHasBadge))
         }
     }
 

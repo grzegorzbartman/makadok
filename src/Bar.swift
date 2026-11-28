@@ -2,6 +2,7 @@ import AppKit
 
 struct BarModel: Equatable {
     let display: Display
+    let isTiled: Bool
     let frontmost: pid_t?
     let badges: [String: String]
     let launcherHasBadge: Bool
@@ -14,9 +15,8 @@ final class Bar {
     private let appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), label: { "Apps" }) { _ in
         openApp(Config.appsApp)
     }
-    private let favoritesImage = NSImage(systemSymbolName: Config.favoritesSymbol, accessibilityDescription: "Favorites")!
-        .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
-            .applying(.init(hierarchicalColor: .labelColor)))!
+    private let favoritesImage = Bar.symbol(Config.favoritesSymbol)
+    private let windowsButton: IconView
     private let separator = NSBox()
     private let statsView = StatsView()
     private unowned let controller: Controller
@@ -39,10 +39,7 @@ final class Bar {
         let missionControl = IconView(image: NSWorkspace.shared.icon(forFile: Config.missionControlApp.path), label: { "Mission Control" }) { _ in
             openApp(Config.missionControlApp)
         }
-        let windowsImage = NSImage(systemSymbolName: Config.windowsSymbol, accessibilityDescription: "Windows")!
-            .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
-                .applying(.init(hierarchicalColor: .labelColor)))!
-        let windowsButton = IconView(image: windowsImage, label: { "Windows" }) { [unowned controller] view in
+        windowsButton = IconView(image: Bar.symbol(Config.windowsSymbol), label: { "Windows" }) { [unowned controller] view in
             controller.showWindowMenu(from: view)
         }
         row.setViews([
@@ -93,6 +90,7 @@ final class Bar {
     func show(_ model: BarModel) {
         guard model != shown else { return }
         shown = model
+        windowsButton.image = Bar.symbol(model.isTiled ? Config.tiledWindowsSymbol : Config.windowsSymbol)
         let favoritesButton = IconView(image: favoritesImage, label: { "Favorites" }, badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
             controller.showFavorites(from: view)
         }
@@ -101,6 +99,12 @@ final class Bar {
         row.setCustomSpacing(Config.groupSpacing, after: favoritesButton)
         row.setCustomSpacing(Config.groupSpacing, after: separator)
         spaces.forEach { row.setCustomSpacing(Config.spaceSpacing, after: $0) }
+    }
+
+    private static func symbol(_ name: String) -> NSImage {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)!
+            .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
+                .applying(.init(hierarchicalColor: .labelColor)))!
     }
 
     private func spaceView(_ space: Space, _ model: BarModel) -> SpaceView {
@@ -124,7 +128,7 @@ final class Bar {
 }
 
 final class IconView: NSView {
-    private let image: NSImage
+    var image: NSImage { didSet { needsDisplay = true } }
     private let label: () -> String
     private let dot: Bool
     private let badge: String?
