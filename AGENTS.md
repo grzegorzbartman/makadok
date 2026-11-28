@@ -1,0 +1,122 @@
+# Rules for AI agents working on makadok
+
+Read this file before you change anything.
+
+makadok replaces the macOS Dock with a 40 pt bar along the bottom of every screen. The bar shows pinned apps,
+the native macOS Spaces with the apps that have windows on each one, Trash, and Mission Control. A click on an
+app icon switches to that Space and focuses the window. The project is worth having because it uses native
+Spaces, keeps windows above the bar without a window manager, stays small, and asks for one permission.
+
+## Hard rules
+
+1. **Ask for one permission, Accessibility.** On macOS 27 it is **System Settings → Privacy & Security →
+   Device Control and Data Access**. Never add screen capture, camera, microphone, or audio APIs, and never
+   add `NS…UsageDescription` keys. `scripts/check-permissions.sh` enforces this rule in CI.
+2. **Never need SIP disabled.** Space switching uses only what works with SIP on: focusing a window and the
+   user's **Switch to Desktop N** shortcut. Do not inject into the Dock or call
+   `CGSManagedDisplaySetCurrentSpace`.
+3. **Give the Dock settings back.** `DockControl.takeOver` saves the user's values once in
+   `~/Library/Application Support/Makadok/dock-backup.plist`. **Disable Makadok**, **Quit Makadok**,
+   `--restore`, and `uninstall.sh` call `DockControl.restore`. SIGTERM does not restore on purpose: at logout
+   the Dock keeps the makadok values, so login does not restart the Dock.
+4. **Depend on no third-party window manager.** Windows end above the bar only because the visible Dock under
+   the bar reserves the space. Users do not have Moom or AeroSpace.
+5. **The bar spans 100% of the screen width.** It is not a floating, centered dock.
+6. **Support macOS 27 on Apple Silicon only.** Add no `#available` checks.
+7. **Add no dependencies and no build system.** `build.sh` compiles `src/*.swift` with `swiftc`.
+8. **Run everything on the main thread.** The only exception is the update check in `Menu.swift`.
+9. **Keep private APIs in `src/Private.swift`.** Name who else uses a new one, such as AltTab, AeroSpace, or
+   yabai.
+10. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makadok`). macOS keys the permission to
+    it.
+11. **Keep tunable values in `src/Config.swift`.**
+12. **Keep the Swift code to about 1000 lines.** `wc -l src/*.swift` counts them. It is about 880 today.
+
+## Code map
+
+| File | Responsibility |
+|---|---|
+| `src/main.swift` | Entry point, `--list`, `--restore`, log, permission prompt |
+| `src/Controller.swift` | Refresh loop, bars per screen, click and menu actions, enable and disable |
+| `src/Bar.swift` | The bar panel, `IconView`, `SpaceView` |
+| `src/Spaces.swift` | Model: `Display` → `Space` → `SpaceWindow`, read from the window server |
+| `src/Apps.swift` | Pinned apps file, Dock import, launchers, badges from the Dock's Accessibility tree |
+| `src/Windows.swift` | Focus a window, read a title, press **Switch to Desktop N** |
+| `src/DockControl.swift` | Save, change, and restore the Dock settings |
+| `src/Menu.swift` | Menu bar icon: version, update status, enable, permission, quit |
+| `src/Private.swift` | SkyLight and HIServices declarations, the window focus record |
+| `src/Config.swift` | Sizes, intervals, paths |
+| `tests/main.swift` | Tests for `Spaces.displays` and `Space.apps` |
+
+One refresh runs `Spaces.snapshot`, `Apps.launchers`, and `Apps.badges`, then `Bar.show` for every screen.
+`Bar.show` rebuilds the views only when the `BarModel` changed. The refresh runs every second and on every
+`NSWorkspace` Space and app notification.
+
+## Facts learned the hard way
+
+Verified on macOS 27.2.1. Do not "fix" them away.
+
+- **Reading Spaces needs no permission.** `CGSCopyManagedDisplaySpaces` lists the Spaces per display.
+  `CGSCopyWindowsWithOptionsAndTags` with option `0x2` lists the visible windows of one Space, front to back.
+  A full read takes about 20 ms.
+- **Option `0x2` drops phantom windows.** Option `0x7` also returns minimized windows and the invisible
+  windows that Safari keeps.
+- **The Dock reserves `tilesize + 20` pt.** Measured for tile sizes 16, 20, 24, and 42. The reserve exists
+  only when the Dock is visible, and it spans the full screen width.
+- **Only a Dock restart applies `tilesize` to the reserve.** `CoreDockSetTileSize` resizes the icons but keeps
+  the old reserve, and toggling autohide does not help. `DockControl` writes the preferences and runs
+  `killall Dock`.
+- **The bar sits one level above the Dock** (`kCGDockWindowLevel + 1`, layer 21). The Dock window is layer 20.
+- **Linking SkyLight prints an `ld` warning about `SwiftUICore`.** It is harmless and is not a Swift warning,
+  so `-warnings-as-errors` passes.
+- **No titles and no focus without Accessibility.** Window titles come from `kAXTitleAttribute`. Focus uses
+  `_SLPSSetFrontProcessWithOptions`, the key-window record, and `kAXRaiseAction`.
+- **The permission is tied to the signature.** An ad-hoc build loses the grant on every rebuild. See the
+  makaltab AGENTS.md for the stale-grant symptoms and the `tccutil reset` fix.
+
+## How to verify a change
+
+Run these checks yourself:
+
+```bash
+SWIFT_FLAGS=-warnings-as-errors ./build.sh
+scripts/test.sh
+scripts/check-permissions.sh
+shellcheck --severity=warning build.sh install.sh uninstall.sh bin/makadok-update scripts/*.sh
+build/Makadok.app/Contents/MacOS/Makadok --list
+wc -l src/*.swift
+```
+
+A live run from `build/` changes the user's Dock. Run `build/Makadok.app/Contents/MacOS/Makadok --restore`
+after you stop it. You cannot see the screen or click, so ask the human to run the manual checklist.
+
+Ask before you run `install.sh`, `uninstall.sh`, `scripts/signing-cert.sh`, `tccutil`, or `launchctl` against
+the user's real setup.
+
+### Manual checklist
+
+1. The bar spans the full width of every screen, and no part of the Dock shows around it.
+2. A maximized window and a window from the green Fill button end at the top edge of the bar.
+3. The current Space is filled with the accent color. Switching Spaces with a gesture updates it within a
+   second.
+4. A click on an app icon on another Space switches to that Space and focuses that window.
+5. An app with two windows on one Space shows a window menu on click.
+6. A click on an empty desktop number switches to it when **Switch to Desktop N** is on.
+7. Right-click **Keep in Makadok** and **Remove from Makadok** update the pinned apps and
+   `~/.config/makadok/pinned`.
+8. **Disable Makadok** hides the bar and gives the Dock its old size. **Enable Makadok** brings the bar back.
+9. The bar is readable in light and dark mode, and stays off fullscreen Spaces.
+
+## Code style
+
+- Use Swift 5 language mode and plain AppKit. Prefer small free functions and `enum` namespaces.
+- Write comments only for platform behavior that the code cannot show.
+- Write user-facing strings, code, comments, and docs in English.
+- Write shell scripts in bash with `set -euo pipefail`, clean under `shellcheck`.
+
+## Git and releases
+
+- Make one logical change per commit, with a short imperative subject.
+- Never commit `build/` or `tmp/`.
+- Do not push, tag, create releases, or open pull requests unless asked.
+- To release, follow [docs/RELEASING.md](docs/RELEASING.md).

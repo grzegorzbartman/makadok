@@ -1,0 +1,40 @@
+import AppKit
+
+enum Config {
+    static let barHeight: CGFloat = 40
+    // A visible Dock reserves its tile size plus 20 pt at the bottom of the screen. Measured on macOS 27.2.1
+    // for tile sizes 16 to 42.
+    static let dockFrameOverTile: CGFloat = 20
+    static let cellSize: CGFloat = 32
+    static let iconSize: CGFloat = 24
+    static let dotSize: CGFloat = 4
+    static let dotAlpha: CGFloat = 0.7
+    static let hoverAlpha: CGFloat = 0.1
+    static let hoverCornerRadius: CGFloat = 7
+    static let pillHeight: CGFloat = 34
+    static let pillCornerRadius: CGFloat = 10
+    static let pillNumberPadding: CGFloat = 9
+    static let pillIconPadding: CGFloat = 3
+    static let pillFillAlpha: CGFloat = 0.09
+    static let numberFontSize: CGFloat = 13
+    static let badgeFontSize: CGFloat = 9
+    static let badgeHeight: CGFloat = 13
+    static let badgeTextPadding: CGFloat = 6
+    static let itemSpacing: CGFloat = 2
+    static let groupSpacing: CGFloat = 8
+    static let edgePadding: CGFloat = 8
+    static let separatorHeight: CGFloat = 22
+    static let menuOffset: CGFloat = 6
+    static let minWindowSide: CGFloat = 50
+    static let refreshInterval: TimeInterval = 1
+    static let updateCheckInterval: TimeInterval = 6 * 3600
+    static let axTimeout: Float = 0.1
+
+    static let home = FileManager.default.homeDirectoryForCurrentUser
+    static let pinnedFile = home.appendingPathComponent(".config/makadok/pinned")
+    static let dockBackupFile = home.appendingPathComponent("Library/Application Support/Makadok/dock-backup.plist")
+    static let logFile = home.appendingPathComponent("Library/Logs/Makadok.log")
+    static let checkout = home.appendingPathComponent(".local/share/makadok")
+    static let appsApp = URL(fileURLWithPath: "/System/Applications/Apps.app")
+    static let missionControlApp = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
+}
