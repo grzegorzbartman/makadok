@@ -68,7 +68,7 @@ enum Windows {
         event?.post(tap: .cghidEventTap)
     }
 
-    private static func axWindows(_ pid: pid_t) -> [CGWindowID: AXUIElement] {
+    static func axWindows(_ pid: pid_t) -> [CGWindowID: AXUIElement] {
         var byID: [CGWindowID: AXUIElement] = [:]
         for element in axChildren(AXUIElementCreateApplication(pid), kAXWindowsAttribute) {
             var id: CGWindowID = 0

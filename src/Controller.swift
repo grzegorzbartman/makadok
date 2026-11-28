@@ -1,34 +1,68 @@
 import AppKit
+import Carbon.HIToolbox
+
+struct FrameAction {
+    let name: String
+    /// Relative to the work area, with y measured from the top.
+    let frame: CGRect
+    let combo: KeyCombo
+}
+
+enum TileCommand {
+    case focus(Direction), swap(Direction), layout(TileLayout), toggleFloat, toggleFloatAll, zoom, resize(CGFloat), balance
+}
+
+enum Command {
+    case desktop(Int), moveToDesktop(Int), previousDesktop, frame(FrameAction), toggleTiling, tile(TileCommand)
+}
 
 final class Controller {
     private(set) var isEnabled = !UserDefaults.standard.bool(forKey: "disabled")
     private var bars: [Bar] = []
     private var pinned = Apps.loadPinned()
     private var displays: [Display] = []
+    private let tiler = Tiler()
+    private var bindings: [(KeyCombo, Command)] = []
+    private var takenKeys: [KeyCombo] = []
+    private var previousDesktop: Int?
     private var focusAfterSpaceChange: (window: SpaceWindow, then: () -> Void, timeout: DispatchWorkItem)?
 
     private var spaces: [Space] { displays.flatMap(\.spaces) }
 
     init() {
         let workspace = NSWorkspace.shared.notificationCenter
-        let names = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
-                     NSWorkspace.didActivateApplicationNotification, NSWorkspace.didHideApplicationNotification,
+        let names = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didHideApplicationNotification,
                      NSWorkspace.didUnhideApplicationNotification]
         for name in names {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [unowned self] _ in refresh() }
         }
+        workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [unowned self] _ in
+            refresh()
+            registerKeys()
+        }
+        workspace.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [unowned self] note in
+            if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication { tiler.forget(app.processIdentifier) }
+            refresh()
+        }
         workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [unowned self] _ in
+            let before = displays
             focusWaitingWindow()
             refresh()
+            for display in displays {
+                guard let old = before.first(where: { $0.uuid == display.uuid }), old.current != display.current,
+                      let desktop = old.currentSpace?.desktop else { continue }
+                previousDesktop = desktop
+            }
+            registerKeys()
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil,
                                                queue: .main) { [unowned self] _ in placeBars() }
         // No notification covers a window that opens, closes, or moves to another Space.
         Timer.scheduledTimer(withTimeInterval: Config.refreshInterval, repeats: true) { [unowned self] _ in refresh() }
         Timer.scheduledTimer(withTimeInterval: Config.statsInterval, repeats: true) { [unowned self] _ in showStats() }
-        Hotkeys.install { [unowned self] number in
-            guard let space = spaces.first(where: { $0.desktop == number }) else { return NSSound.beep() }
-            switchTo(space)
+        Hotkeys.install { [unowned self] index in
+            guard bindings.indices.contains(index) else { return }
+            run(bindings[index].1)
         }
         if isEnabled { DockControl.takeOver() }
         placeBars()
@@ -38,6 +72,7 @@ final class Controller {
         isEnabled = enabled
         UserDefaults.standard.set(!enabled, forKey: "disabled")
         if enabled { DockControl.takeOver() } else { DockControl.restore() }
+        if !enabled { tiler.stop() }
         placeBars()
     }
 
@@ -79,7 +114,44 @@ final class Controller {
         launchers.favorites.forEach { launcherItems($0, badge: badges[Apps.name($0.url)]).forEach(menu.addItem) }
         if !launchers.favorites.isEmpty && !launchers.running.isEmpty { menu.addItem(.separator()) }
         launchers.running.forEach { launcherItems($0, badge: badges[Apps.name($0.url)]).forEach(menu.addItem) }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), in: view)
+        popUp(menu, from: view)
+    }
+
+    func showWindowMenu(from view: NSView) {
+        let menu = NSMenu()
+        for action in Config.frameActions {
+            let item = ClosureItem(action.name) { [unowned self] in run(.frame(action)) }
+            item.image = frameIcon(action.frame)
+            if bindings.contains(where: { $0.0 == action.combo && $0.1.isFrame }) {
+                item.keyEquivalent = keyEquivalent(action.combo.key)
+                item.keyEquivalentModifierMask = modifierFlags(action.combo.modifiers)
+            }
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let space = currentSpace()
+        let layout = space.flatMap(tiler.layout)
+        let tile = ClosureItem("Tile This Desktop") { [unowned self] in run(.toggleTiling) }
+        tile.state = layout == nil ? .off : .on
+        tile.isEnabled = space?.desktop != nil
+        menu.addItem(tile)
+        let tilingItems: [(String, Command, Bool)] = [
+            ("Dwindle", .tile(.layout(.dwindle)), layout == .dwindle), ("Accordion", .tile(.layout(.accordion)), layout == .accordion),
+            ("Balance Sizes", .tile(.balance), false), ("Float All Windows", .tile(.toggleFloatAll), false),
+        ]
+        for (title, command, isOn) in tilingItems {
+            let item = ClosureItem(title) { [unowned self] in run(command) }
+            item.state = isOn ? .on : .off
+            item.isEnabled = layout != nil
+            menu.addItem(item)
+        }
+        if !takenKeys.isEmpty {
+            menu.addItem(.separator())
+            let taken = NSMenuItem(title: "\(takenKeys.count) shortcuts are used by another app, such as Moom", action: nil, keyEquivalent: "")
+            taken.isEnabled = false
+            menu.addItem(taken)
+        }
+        popUp(menu, from: view)
     }
 
     func menu(for window: SpaceWindow, in space: Space, of display: Display) -> NSMenu {
@@ -93,12 +165,86 @@ final class Controller {
         if space.desktop != nil {
             let userDesktop = display.spaces.first { $0.id == display.current }?.desktop
             let targets = display.spaces.compactMap(\.desktop).filter { $0 != space.desktop }
-            targets.forEach { menu.addItem(moveItem(window, to: $0, returnTo: userDesktop)) }
+            for desktop in targets {
+                menu.addItem(ClosureItem("Move to Desktop \(desktop)") { [unowned self] in
+                    focus(window) { self.move(window, to: desktop, returnTo: userDesktop) }
+                })
+            }
             if !targets.isEmpty { menu.addItem(.separator()) }
         }
         if let url = NSRunningApplication(processIdentifier: window.pid)?.bundleURL { menu.addItem(favoriteItem(url)) }
         menu.addItem(ClosureItem("Quit \(Apps.name(window.pid))") { NSRunningApplication(processIdentifier: window.pid)?.terminate() })
         return menu
+    }
+
+    private func run(_ command: Command) {
+        switch command {
+        case .desktop(let number):
+            guard let space = spaces.first(where: { $0.desktop == number }) else { return NSSound.beep() }
+            switchTo(space)
+        case .previousDesktop:
+            guard let previousDesktop, let space = spaces.first(where: { $0.desktop == previousDesktop }) else { return NSSound.beep() }
+            switchTo(space)
+        case .moveToDesktop(let number):
+            guard let window = WindowFrame.focusedWindow()?.window else { return NSSound.beep() }
+            move(window, to: number, returnTo: currentSpace()?.desktop)
+        case .frame(let action):
+            guard let (element, window) = WindowFrame.focusedWindow(), let current = axFrame(element) else { return NSSound.beep() }
+            tiler.float(window.id)
+            let area = WindowFrame.workArea(of: WindowFrame.screen(containing: current))
+            WindowFrame.withEnhancedUserInterfaceOff([window.pid]) {
+                WindowFrame.set(element, to: WindowFrame.frame(action.frame, in: area, gap: Config.windowGap))
+            }
+        case .toggleTiling:
+            guard let space = currentSpace(), space.desktop != nil else { return NSSound.beep() }
+            tiler.toggle(space)
+            refresh()
+            registerKeys()
+        case .tile(let tileCommand):
+            guard let space = currentSpace() else { return }
+            tiler.perform(tileCommand, in: space)
+        }
+    }
+
+    private func move(_ window: SpaceWindow, to desktop: Int, returnTo userDesktop: Int?) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Config.raiseDelay) {
+            guard !Windows.move(window, toDesktop: desktop, returnTo: userDesktop) else { return }
+            NSSound.beep()
+            log("cannot move the window: it has no zoom button, or Switch to Desktop \(desktop) is off")
+        }
+    }
+
+    /// The current Space of the display that holds the focused window, or else the pointer.
+    private func currentSpace() -> Space? {
+        let current = displays.compactMap(\.currentSpace)
+        if let focused = WindowFrame.focusedWindow()?.window, let space = current.first(where: { $0.windows.contains(focused) }) {
+            return space
+        }
+        let pointer = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(pointer) }
+        return displays.first { $0.uuid == screen?.uuid }?.currentSpace ?? current.first
+    }
+
+    private func registerKeys() {
+        guard isEnabled else {
+            bindings = []
+            takenKeys = Hotkeys.register([])
+            return
+        }
+        var list: [(KeyCombo, Command)] = Config.desktopKeys.enumerated().flatMap { index, key in
+            [(KeyCombo(key: key, modifiers: optionKey), Command.desktop(index + 1)),
+             (KeyCombo(key: key, modifiers: optionKey | shiftKey), Command.moveToDesktop(index + 1))]
+        }
+        list.append((Config.previousDesktopKey, .previousDesktop))
+        list.append((Config.toggleTilingKey, .toggleTiling))
+        if let space = currentSpace(), tiler.isTiled(space) { list += Config.tilingKeys }
+        for action in Config.frameActions where !list.contains(where: { $0.0 == action.combo }) {
+            list.append((action.combo, .frame(action)))
+        }
+        guard list.map(\.0) != bindings.map(\.0) else { return }
+        bindings = list
+        takenKeys = Hotkeys.register(list.map(\.0))
+        if !takenKeys.isEmpty { log("\(takenKeys.count) shortcuts are taken by another app, such as Moom") }
     }
 
     private func focusWaitingWindow() {
@@ -109,18 +255,6 @@ final class Controller {
         waiting.then()
     }
 
-    private func moveItem(_ window: SpaceWindow, to desktop: Int, returnTo userDesktop: Int?) -> ClosureItem {
-        ClosureItem("Move to Desktop \(desktop)") { [unowned self] in
-            focus(window) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + Config.raiseDelay) {
-                    guard !Windows.move(window, toDesktop: desktop, returnTo: userDesktop) else { return }
-                    NSSound.beep()
-                    log("cannot move the window: it has no zoom button, or Switch to Desktop \(desktop) is off")
-                }
-            }
-        }
-    }
-
     private func isCurrent(_ space: Space) -> Bool {
         displays.contains { $0.current == space.id }
     }
@@ -128,14 +262,16 @@ final class Controller {
     private func placeBars() {
         bars.forEach { $0.close() }
         bars = isEnabled ? NSScreen.screens.map { Bar(screen: $0, controller: self) } : []
-        Hotkeys.setRegistered(isEnabled)
         refresh()
+        if isEnabled { tiler.update(displays, force: true) }
+        registerKeys()
         showStats()
     }
 
     private func refresh() {
         guard isEnabled else { return }
         displays = Spaces.snapshot()
+        tiler.update(displays)
         let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let badges = Apps.badges()
         let launchers = Apps.launchers(pinned: pinned, displays: displays)
@@ -150,6 +286,44 @@ final class Controller {
         guard !bars.isEmpty else { return }
         let stats = Stats.read()
         bars.forEach { $0.showStats(stats) }
+    }
+
+    private func popUp(_ menu: NSMenu, from view: NSView) {
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), in: view)
+    }
+
+    private func frameIcon(_ frame: CGRect) -> NSImage {
+        let icon = NSImage(size: Config.menuFrameIconSize, flipped: true) { rect in
+            let outline = rect.insetBy(dx: 0.5, dy: 0.5)
+            NSColor.black.setStroke()
+            NSBezierPath(roundedRect: outline, xRadius: 2, yRadius: 2).stroke()
+            let inner = outline.insetBy(dx: 2, dy: 2)
+            NSColor.black.setFill()
+            NSBezierPath(rect: CGRect(x: inner.minX + frame.minX * inner.width, y: inner.minY + frame.minY * inner.height,
+                                      width: frame.width * inner.width, height: frame.height * inner.height)).fill()
+            return true
+        }
+        icon.isTemplate = true
+        return icon
+    }
+
+    private func keyEquivalent(_ key: Int) -> String {
+        let special: [Int: Int] = [kVK_Return: 0x0D, kVK_LeftArrow: NSLeftArrowFunctionKey, kVK_RightArrow: NSRightArrowFunctionKey]
+        if let scalar = special[key].flatMap(UnicodeScalar.init) { return String(Character(scalar)) }
+        let letters: [Int: String] = [
+            kVK_ANSI_A: "a", kVK_ANSI_C: "c", kVK_ANSI_D: "d", kVK_ANSI_E: "e", kVK_ANSI_F: "f", kVK_ANSI_G: "g",
+            kVK_ANSI_L: "l", kVK_ANSI_M: "m", kVK_ANSI_P: "p", kVK_ANSI_R: "r", kVK_ANSI_S: "s", kVK_ANSI_T: "t",
+            kVK_ANSI_W: "w", kVK_ANSI_LeftBracket: "[", kVK_ANSI_RightBracket: "]",
+        ]
+        return letters[key] ?? ""
+    }
+
+    private func modifierFlags(_ modifiers: Int) -> NSEvent.ModifierFlags {
+        var flags: NSEvent.ModifierFlags = []
+        if modifiers & controlKey != 0 { flags.insert(.control) }
+        if modifiers & optionKey != 0 { flags.insert(.option) }
+        if modifiers & shiftKey != 0 { flags.insert(.shift) }
+        return flags
     }
 
     private func launcherItems(_ launcher: Launcher, badge: String?) -> [NSMenuItem] {
@@ -181,6 +355,12 @@ final class Controller {
     }
 }
 
+private extension Command {
+    var isFrame: Bool {
+        if case .frame = self { true } else { false }
+    }
+}
+
 final class ClosureItem: NSMenuItem {
     private let handler: () -> Void
 
@@ -193,12 +373,4 @@ final class ClosureItem: NSMenuItem {
     required init(coder: NSCoder) { fatalError("not used") }
 
     @objc private func run() { handler() }
-}
-
-fileprivate extension NSScreen {
-    var uuid: String? {
-        guard let id = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
-              let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return nil }
-        return CFUUIDCreateString(nil, uuid) as String
-    }
 }

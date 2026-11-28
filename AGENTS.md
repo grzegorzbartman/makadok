@@ -21,8 +21,8 @@ Spaces, needs no window manager, stays small, and asks for one permission.
    `~/Library/Application Support/Makadok/dock-backup.plist`. **Disable Makadok**, **Quit Makadok**,
    `--restore`, and `uninstall.sh` call `DockControl.restore`. SIGTERM does not restore on purpose: at logout
    the Dock keeps the makadok values, so login does not restart the Dock.
-4. **Depend on no third-party window manager.** Users do not have Moom or AeroSpace. makadok does not move or
-   resize windows to keep them clear of the bar.
+4. **Depend on no third-party window manager.** Users do not have Moom or AeroSpace. makadok moves and resizes
+   windows only on a Move & Zoom command and on desktops where the user turned tiling on.
 5. **The bar spans 100% of the screen width.** It is not a floating, centered dock.
 6. **Support macOS 27 on Apple Silicon only.** Add no `#available` checks.
 7. **Add no dependencies and no build system.** `build.sh` compiles `src/*.swift` with `swiftc`.
@@ -32,18 +32,24 @@ Spaces, needs no window manager, stays small, and asks for one permission.
 10. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makadok`). macOS keys the permission to
     it.
 11. **Keep tunable values in `src/Config.swift`.**
-12. **Keep the Swift code to about 1300 lines.** `wc -l src/*.swift` counts them. It is about 1280 today.
+12. **Keep the Swift code to about 2500 lines.** `wc -l src/*.swift` counts them. It is about 2000 today.
 13. **Keep the bar for Spaces.** Favorite apps live in the Favorites button menu, not as icons on the bar.
 14. **Look like macOS.** Use neutral, translucent label colors for state. The current Space has a light
     gray fill, not the accent color. Space groups hug their content and never stretch.
+15. **Never bind ⌥ with a, c, e, l, n, o, s, x, or z.** On a Polish keyboard these type ą ć ę ł ń ó ś ź ż.
+    Tiling keys are registered only while the current desktop tiles, so ⌥ and a letter type their character on
+    other desktops.
 
 ## Code map
 
 | File | Responsibility |
 |---|---|
 | `src/main.swift` | Entry point, `--list`, `--restore`, log, permission prompt |
-| `src/Controller.swift` | Refresh loop, bars per screen, click and menu actions, Apps menu, enable and disable |
-| `src/Hotkeys.swift` | ⌥1 to ⌥0 through Carbon `RegisterEventHotKey` |
+| `src/Controller.swift` | Refresh loop, bars per screen, menus, `Command` dispatch, key bindings per desktop |
+| `src/Hotkeys.swift` | Carbon `RegisterEventHotKey` for a list of `KeyCombo`s, reports combos another app owns |
+| `src/WindowFrame.swift` | Work area above the bar, Moom's gap math, setting a frame the way Rectangle does |
+| `src/Tiling.swift` | Pure dwindle tree, accordion, reconcile, neighbor search |
+| `src/Tiler.swift` | Tiled desktops, `AXObserver` per app, layout, mouse drop to swap or resize |
 | `src/Bar.swift` | The bar panel, `IconView`, `SpaceView` |
 | `src/Stats.swift` | CPU, memory, and storage numbers ported from makaron, and `StatsView` |
 | `src/Spaces.swift` | Model: `Display` → `Space` → `SpaceWindow`, read from the window server |
@@ -52,8 +58,8 @@ Spaces, needs no window manager, stays small, and asks for one permission.
 | `src/DockControl.swift` | Save, change, and restore the Dock settings |
 | `src/Menu.swift` | Menu bar icon: version, update status, enable, permission, quit |
 | `src/Private.swift` | SkyLight and HIServices declarations, the window focus record, the sticky Space |
-| `src/Config.swift` | Sizes, intervals, paths |
-| `tests/main.swift` | Tests for `Spaces.displays`, `Space.windowsByApp`, and the bar layout |
+| `src/Config.swift` | Sizes, intervals, paths, the Moom actions, the tiling keys, floating apps |
+| `tests/main.swift` | Tests for the Spaces model, the bar layout, Moom frames, and the tiling tree |
 
 One refresh runs `Spaces.snapshot` and `Apps.badges`, then `Bar.show` for every screen.
 `Bar.show` rebuilds the views only when the `BarModel` changed. The refresh runs every second and on every
@@ -93,6 +99,16 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   Space of its own at absolute level 0 (SketchyBar's sticky bar), so it stays still like the Dock.
 - **The bar draws its own hover labels.** `HoverLabel` shows the app name and window title above the hovered
   icon, the way the Dock names an icon.
+- **macOS creates the Switch to Desktop N shortcut of a new desktop turned off.** Without it, ⌥N and a click on
+  the desktop number do nothing. Seen with desktop 5: the `AppleSymbolicHotKeys` entry 122 did not exist.
+- **Accessibility reaches only the windows of the current desktop.** The tiler lays out a desktop when it
+  becomes current, and it never touches windows on other desktops.
+- **makadok's own frame changes send window moved and resized events.** The tiler ignores those events for
+  `Config.ownChangeQuietTime` after it sets frames, or a layout would start another layout.
+- **Tiling assumes "Displays have separate Spaces".** With the setting off, macOS reports one display named
+  "Main", and the tiler lays out its windows on the main screen only. Not fixed yet.
+- **Two apps cannot own the same hot key.** `RegisterEventHotKey` fails for a combo that Moom holds. The
+  Windows menu reports the count.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
   would read every key and need Accessibility for that.
 - **No titles and no focus without Accessibility.** Window titles come from `kAXTitleAttribute`. Focus uses
@@ -135,6 +151,12 @@ the user's real setup.
 8. Right-click **Move to Desktop N** moves the window there, and you end on your starting desktop.
 9. **Disable Makadok** hides the bar and gives the Dock its old settings. **Enable Makadok** brings the bar back.
 10. The bar is readable in light and dark mode, and stays off fullscreen Spaces.
+11. ⌃⌥C and the other Move & Zoom shortcuts resize the focused window with a 6 pt gap above the bar. The
+    Windows menu shows the same actions with icons and shortcuts.
+12. ⌥⇧T tiles the current desktop. New windows split the focused one. ⌃⌥ arrows move the focus, ⌥⇧ arrows
+    swap, ⌥, and ⌥/ switch accordion and dwindle, ⌥F floats, ⌥M zooms, ⌥- and ⌥= resize, ⌥B balances.
+13. Dragging a tiled window onto another swaps them. Dragging a tiled window edge moves the split.
+14. On a desktop without tiling, ⌃⌥← and ⌃⌥→ set halves, and ⌥F types ƒ.
 
 ## Code style
 

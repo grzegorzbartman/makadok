@@ -7,6 +7,8 @@ struct SpaceWindow: Equatable {
 
 struct Space: Equatable {
     let id: CGSSpaceID
+    /// Stable across restarts, unlike `id`.
+    let uuid: String
     /// "Desktop N" as Mission Control numbers it, counted across displays. A fullscreen Space has none.
     let desktop: Int?
     let windows: [SpaceWindow]
@@ -41,7 +43,7 @@ enum Spaces {
                 guard let id = (space["ManagedSpaceID"] as? NSNumber)?.uint64Value else { return nil }
                 let isDesktop = (space["type"] as? Int) == 0
                 if isDesktop { desktop += 1 }
-                return Space(id: id, desktop: isDesktop ? desktop : nil, windows: windows(id))
+                return Space(id: id, uuid: space["uuid"] as? String ?? "", desktop: isDesktop ? desktop : nil, windows: windows(id))
             }
             let current = ((display["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? NSNumber)?.uint64Value ?? 0
             return Display(uuid: display["Display Identifier"] as? String ?? "Main", current: current, spaces: spaces)

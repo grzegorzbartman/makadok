@@ -39,11 +39,19 @@ final class Bar {
         let missionControl = IconView(image: NSWorkspace.shared.icon(forFile: Config.missionControlApp.path), label: { "Mission Control" }) { _ in
             openApp(Config.missionControlApp)
         }
+        let windowsImage = NSImage(systemSymbolName: Config.windowsSymbol, accessibilityDescription: "Windows")!
+            .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
+                .applying(.init(hierarchicalColor: .labelColor)))!
+        let windowsButton = IconView(image: windowsImage, label: { "Windows" }) { [unowned controller] view in
+            controller.showWindowMenu(from: view)
+        }
         row.setViews([
             IconView(image: NSImage(named: NSImage.trashEmptyName)!, label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
             missionControl,
             statsView,
+            windowsButton,
         ], in: .trailing)
+        row.setCustomSpacing(Config.statsGap, after: statsView)
         row.setCustomSpacing(Config.statsGap, after: missionControl)
         separator.boxType = .separator
         separator.widthAnchor.constraint(equalToConstant: 1).isActive = true

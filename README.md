@@ -5,7 +5,7 @@ Spaces, the desktops from Mission Control, and the apps that have windows on eac
 switch to its Space and bring its window to the front.
 
 ```
-Apps Favorites │ (1 Safari Safari Ghostty)  2 Messages Mail  3 Sublime  4     CPU 9%  22/32 GB  855/995 GB  Trash  Mission Control
+Apps Favorites │ (1 Safari Safari Ghostty)  2 Messages Mail  3 Sublime  4     Trash  Mission Control  CPU 9%  22/32 GB  855/995 GB  Windows
 ```
 
 The current desktop, 1 here, has a light gray background.
@@ -14,14 +14,16 @@ The current desktop, 1 here, has a light gray background.
   needs no tiling window manager.
 - **The bar replaces the Dock.** The bar is 40 pt tall and spans the full width of every screen. The system
   Dock stays hidden.
+- **Window management.** Move & Zoom shortcuts like Moom, and tiling like AeroSpace or Hyprland on the
+  desktops where you turn it on.
 - **One permission.** makadok needs only **Device Control and Data Access**, which was called Accessibility
   before macOS 27. It needs no screen recording, so it shows app icons, not window thumbnails.
-- **Small enough to read.** makadok is about 1300 lines of Swift with no dependencies and no Xcode project.
+- **Small enough to read.** makadok is about 2000 lines of Swift with no dependencies and no Xcode project.
   The installer builds it from source on your Mac.
 
 ## Usage
 
-The bar has five parts, from left to right:
+The bar has six parts, from left to right:
 
 1. **Apps button.** Opens the macOS Apps launcher with all your apps.
 2. **Favorites button.** Opens a menu with your favorite apps, then the running apps that have no window on
@@ -31,15 +33,18 @@ The bar has five parts, from left to right:
    Two Safari windows show two Safari icons. Hover over an icon to see the app name and window title. The
    current desktop has a light gray background. An empty desktop shows only its number. A fullscreen app gets
    a group without a number.
-4. **CPU, memory, and storage use.** The numbers match Activity Monitor and Finder, and update every 5
+4. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
+5. **CPU, memory, and storage use.** The numbers match Activity Monitor and Finder, and update every 5
    seconds. A number turns red at 80% CPU, 80% memory, or 90% storage. Click them to open Activity Monitor.
-5. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
+6. **Windows button.** Opens the Move & Zoom actions and the tiling settings of the current desktop. See
+   [Window management](#window-management).
 
 | Action | What happens |
 |---|---|
 | Click a window icon in a Space | Switch to that Space and focus that window |
 | Click a Space number | Switch to that Space |
 | Press ⌥1 to ⌥9, or ⌥0 for desktop 10 | Switch to that desktop |
+| Press ⌥⇧1 to ⌥⇧9, or ⌥⇧0 | Move the focused window to that desktop |
 | Click an app in the Favorites menu | Open the app, or bring it to the front if it is running |
 | Hold ⌥ in the Favorites menu | Each app changes to **Remove from Favorites** or **Add to Favorites** |
 | Right-click a window icon | Move the window to another desktop, add the app to Favorites or remove it, or quit the app |
@@ -67,7 +72,71 @@ for **Move to Desktop N**. Turn these shortcuts on:
 1. Open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**.
 2. Turn on **Switch to Desktop 1** and the shortcuts for your other desktops.
 
-Without the shortcuts, makadok can still switch to a desktop that has windows, but not with every app.
+macOS adds the shortcut of a new desktop turned off. After you add a desktop in Mission Control, turn its
+shortcut on, or ⌥ and its number do nothing.
+
+## Window management
+
+makadok needs the same permission for this as for the bar. Quit Moom first, because two apps cannot own the
+same shortcut. If another app owns some shortcuts, the Windows menu says how many.
+
+### Move & Zoom
+
+These actions move and resize the focused window, like Moom. The sizes and shortcuts match a common Moom setup.
+Each window keeps a 6 pt gap to the screen edges, to its neighbors, and to the bar.
+
+| Shortcut | Frame |
+|---|---|
+| ⌃⌥↩ | Fill screen |
+| ⌃⌥← ⌃⌥→ | Left or right half |
+| ⌃⌥C | Center half |
+| ⌃⌥M | Large, centered |
+| ⌃⌥A ⌃⌥S ⌃⌥D | Left, center, or right third |
+| ⌃⌥W ⌃⌥E | Left or right two thirds |
+| ⌃⌥[ ⌃⌥] ⌥⇧] | Left or right quarter of the width |
+| ⌃⌥P ⌃⌥L | Top or bottom half of the right quarter |
+| ⌃⌥R ⌃⌥T ⌃⌥F ⌃⌥G | Top left, top right, bottom left, or bottom right quarter |
+
+The Windows button on the bar lists the same actions.
+
+### Tiling
+
+Turn tiling on for the current desktop with ⌥⇧T or **Tile This Desktop** in the Windows menu. makadok
+remembers the desktop. On that desktop, windows fill the screen without overlapping:
+
+- **Dwindle**, the default: each new window splits the focused one in half, side by side on a wide area and
+  one above the other on a tall area, like Hyprland.
+- **Accordion**: windows lie on top of each other, each offset by 30 pt, like AeroSpace.
+
+Finder, Preview, Passwords, Home, Find My, Docker Desktop, dialogs, and windows that cannot be resized float
+above the tiles. These shortcuts work only on a tiled desktop:
+
+| Shortcut | What happens |
+|---|---|
+| ⌃⌥← ⌃⌥→ ⌃⌥↑ ⌃⌥↓ | Focus the neighbor window |
+| ⌥⇧← ⌥⇧→ ⌥⇧↑ ⌥⇧↓ | Swap with the neighbor window |
+| ⌥/ | Dwindle. Press it again to turn the focused split. |
+| ⌥, | Accordion |
+| ⌥F | Float the focused window, or tile it again |
+| ⌥⇧F | Float all windows, or tile them again |
+| ⌥M | Zoom the focused window to the whole area, or back |
+| ⌥- ⌥= | Shrink or grow the focused window by 50 pt |
+| ⌥B | Balance all splits |
+
+Drag a tiled window onto another to swap them. Drag a window edge to move the split. A Move & Zoom shortcut
+on a tiled desktop takes the window out of the tiles first.
+
+These shortcuts work on every desktop:
+
+| Shortcut | What happens |
+|---|---|
+| ⌥1 to ⌥9, ⌥0 | Switch to desktop 1 to 10 |
+| ⌥⇧1 to ⌥⇧9, ⌥⇧0 | Move the focused window to desktop 1 to 10, and stay on your desktop |
+| ⌥` | Switch to the previous desktop |
+| ⌥⇧T | Turn tiling on or off for this desktop |
+
+macOS lets makadok resize only the windows of the current desktop. A tiled desktop arranges its windows when
+you switch to it, so the windows may jump into place right after the switch.
 
 ## How makadok handles the Dock
 
@@ -84,8 +153,8 @@ Makadok**, `makadok-uninstall`, and `Makadok --restore` put your saved values ba
 at logout, the Dock keeps the makadok values, so the Dock does not restart at every login.
 
 A hidden Dock reserves no space, so maximized windows and the green Fill button reach the bottom of the
-screen, under the bar. makadok does not resize windows. A visible Dock would keep windows above the bar, but
-it showed its own app names when the pointer moved over the bar.
+screen, under the bar. Move & Zoom and tiling keep windows above the bar. A visible Dock would keep windows
+above the bar too, but it showed its own app names when the pointer moved over the bar.
 
 ## Requirements
 
@@ -146,7 +215,8 @@ source checkout, and the two commands. Your favorite apps stay in `~/.config/mak
 ## Configuration
 
 `~/.config/makadok/pinned` lists the favorite apps, one app path per line, in menu order. Edit it to reorder the
-apps, then restart makadok. There is no settings window.
+apps, then restart makadok. `~/.config/makadok/tiling` lists the tiled desktops by their macOS UUID. There is no
+settings window.
 
 ## Troubleshooting
 
@@ -167,6 +237,9 @@ launchctl kickstart -k gui/$(id -u)/io.github.grzegorzbartman.makadok
 ~/Applications/Makadok.app/Contents/MacOS/Makadok --restore
 ```
 
+**⌥ and a number does nothing for a new desktop.** Turn on its **Switch to Desktop N** shortcut. See
+[Turn on the desktop shortcuts](#turn-on-the-desktop-shortcuts).
+
 **The bar shows only one desktop.** AeroSpace keeps every window on one macOS Space. Quit AeroSpace to use
 makadok.
 
@@ -176,7 +249,7 @@ makadok.
 git clone https://github.com/grzegorzbartman/makadok.git
 cd makadok
 ./build.sh              # → build/Makadok.app
-scripts/test.sh         # model and bar layout tests
+scripts/test.sh         # model, bar layout, frame, and tiling tests
 ./install.sh            # install this checkout as it is
 ```
 
@@ -186,5 +259,8 @@ For the code layout and the rules for changes, read [AGENTS.md](AGENTS.md).
 
 makadok reuses window server declarations and the window focus record from
 [AltTab](https://github.com/lwouis/alt-tab-macos) by lwouis and contributors, so makadok is released under the
-same license, [GPL-3.0](LICENSE). The install and update flow comes from
+same license, [GPL-3.0](LICENSE). The window frame method comes from [Rectangle](https://github.com/rxhanson/Rectangle),
+the window events from [Amethyst](https://github.com/ianyh/Amethyst), the dwindle layout from
+[Hyprland](https://hypr.land), the accordion and shortcuts from [AeroSpace](https://github.com/nikitabobko/AeroSpace),
+and the moving of windows between desktops from Amethyst. The install and update flow comes from
 [makaltab](https://github.com/grzegorzbartman/makaltab).

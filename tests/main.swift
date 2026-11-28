@@ -52,4 +52,55 @@ expect(spaceViews[0].frame.width < 4 * Config.cellSize, "a Space group is as wid
 expect(spaceViews[1].frame.minX < content.bounds.midX, "the next Space group stays on the left")
 expect(stats.frame.maxX == content.bounds.maxX, "the stats sit at the right edge")
 
+let area = CGRect(x: 0, y: 30, width: 1000, height: 600)
+expect(WindowFrame.frame(CGRect(x: 0, y: 0, width: 1, height: 1), in: area, gap: 6) == CGRect(x: 6, y: 36, width: 988, height: 588),
+       "Fill Screen keeps the gap from every edge")
+let left = WindowFrame.frame(CGRect(x: 0, y: 0, width: 0.5, height: 1), in: area, gap: 6)
+let right = WindowFrame.frame(CGRect(x: 0.5, y: 0, width: 0.5, height: 1), in: area, gap: 6)
+expect(right.minX - left.maxX == 6, "two halves leave one gap between them")
+expect(left.minX == 6 && right.maxX == 994, "halves keep the gap at the screen edges")
+expect(WindowFrame.relative(right, in: area, gap: 6) == CGRect(x: 0.5, y: 0, width: 0.5, height: 1), "relative undoes frame")
+
+var desk = TiledDesktop()
+desk.reconcile(with: [1], existing: [1, 2, 3], focused: nil)
+expect(desk.frames(aspect: 16 / 9, accordionStep: 0.03)[1] == CGRect(x: 0, y: 0, width: 1, height: 1), "one window fills the area")
+desk.reconcile(with: [1, 2], existing: [1, 2, 3], focused: 1)
+var frames = desk.frames(aspect: 16 / 9, accordionStep: 0.03)
+expect(frames[1] == CGRect(x: 0, y: 0, width: 0.5, height: 1) && frames[2] == CGRect(x: 0.5, y: 0, width: 0.5, height: 1),
+       "a second window splits a wide area side by side")
+desk.reconcile(with: [1, 2, 3], existing: [1, 2, 3], focused: 2)
+frames = desk.frames(aspect: 16 / 9, accordionStep: 0.03)
+expect(frames[2] == CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5) && frames[3] == CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5),
+       "a third window splits the focused tall half top and bottom")
+expect(TiledDesktop.neighbor(of: 1, .right, in: frames) == 2, "the right neighbor of the left half is the upper right window")
+expect(TiledDesktop.neighbor(of: 3, .up, in: frames) == 2, "the window above the lower right is the upper right")
+expect(TiledDesktop.neighbor(of: 1, .left, in: frames) == nil, "nothing is left of the left half")
+desk.reconcile(with: [1, 3], existing: [1, 3], focused: 1)
+expect(desk.frames(aspect: 16 / 9, accordionStep: 0.03)[3] == CGRect(x: 0.5, y: 0, width: 0.5, height: 1),
+       "a closed window gives its place to its sibling")
+desk.root = desk.root?.swapping(1, 3)
+expect(desk.frames(aspect: 16 / 9, accordionStep: 0.03)[3] == CGRect(x: 0, y: 0, width: 0.5, height: 1), "swapping exchanges places")
+desk.root = desk.root?.resizing(3, vertical: false, aspect: 16 / 9) { _, _, _ in 0.6 }
+expect(desk.frames(aspect: 16 / 9, accordionStep: 0.03)[3]!.width > 0.59, "resizing moves the split")
+desk.floating = [1]
+desk.reconcile(with: [1, 3], existing: [1, 3], focused: 3)
+expect(desk.tiled == [3], "a floating window leaves the tree")
+desk.reconcile(with: [3], existing: [1, 3], focused: 3)
+expect(desk.floating == [1], "a hidden floating window stays floating")
+var nested = TiledDesktop()
+nested.reconcile(with: [1, 2, 3], existing: [1, 2, 3], focused: nil)
+nested.root = nested.root?.resizing(3, vertical: false, aspect: 16 / 9) { _, _, _ in 0.7 }
+expect(nested.frames(aspect: 16 / 9, accordionStep: 0)[1]!.width > 0.69,
+       "resizing the lower right window across moves the outer split")
+nested.root = nested.root?.resizing(3, vertical: true, aspect: 16 / 9) { _, _, _ in 0.7 }.flatMap { $0.removing(1) }
+expect(nested.frames(aspect: 16 / 9, accordionStep: 0)[2]!.width < 0.99,
+       "a resized split still picks its direction from its area")
+nested.root = nested.root?.flipping(3, aspect: 16 / 9)
+expect(nested.frames(aspect: 16 / 9, accordionStep: 0)[2]!.height < 0.99, "flipping puts the windows one above the other")
+desk.layout = .accordion
+desk.floating = []
+desk.reconcile(with: [1, 3], existing: [1, 3], focused: 3)
+frames = desk.frames(aspect: 16 / 9, accordionStep: 0.03)
+expect(frames.values.allSatisfy { $0.width > 0.96 && $0.height == 1 }, "accordion windows overlap with a small offset")
+
 exit(failures == 0 ? 0 : 1)
