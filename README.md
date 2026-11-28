@@ -6,7 +6,7 @@ switch to its Space and bring its window to the front.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
-│ ⊞ │ [1 Safari Ghostty Cursor] [2 Messages Mail] [3 Sublime Text]  4               │ 🗑 ⊞ │
+│ ⊞ ☆ │ (1 Safari Ghostty Cursor)  2 Messages Mail  3 Sublime Text  4             │ 🗑 ⊞ │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -17,20 +17,21 @@ switch to its Space and bring its window to the front.
   manager such as Moom is needed.
 - **One permission.** makadok needs only **Device Control and Data Access**, which was called Accessibility
   before macOS 27. It needs no screen recording, so it shows app icons, not window thumbnails.
-- **Small enough to read.** makadok is about 970 lines of Swift with no dependencies and no Xcode project.
+- **Small enough to read.** makadok is about 1050 lines of Swift with no dependencies and no Xcode project.
   The installer builds it from source on your Mac.
 
 ## Usage
 
-The bar has three parts, from left to right:
+The bar has four parts, from left to right:
 
-1. **Apps button.** Opens a menu with your pinned apps, then the running apps that have no window on any
-   Space, then the macOS Apps launcher. A dot beside an app means that it is running. On the first start,
-   makadok copies the pinned apps from your Dock.
-2. **Spaces.** One pill per desktop, numbered like Mission Control numbers them. The current desktop is
-   filled with your accent color. A desktop with windows shows the icons of its apps. An empty desktop shows
-   only its number. A fullscreen app gets a pill without a number.
-3. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
+1. **Apps button.** Opens the macOS Apps launcher with all your apps.
+2. **Favorites button.** Opens a menu with your favorite apps, then the running apps that have no window on
+   any Space. A dot beside an app means that it is running. On the first start, makadok copies the pinned
+   apps from your Dock into the favorites.
+3. **Spaces.** One group per desktop, numbered like Mission Control numbers them, with the icons of the apps
+   that have windows there. The current desktop has a light gray background. An empty desktop shows only its
+   number. A fullscreen app gets a group without a number.
+4. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
 
 | Action | What happens |
 |---|---|
@@ -38,12 +39,18 @@ The bar has three parts, from left to right:
 | Click an app icon that has several windows on that Space | Pick a window from a menu |
 | Click a Space number | Switch to that Space |
 | Press ⌥1 to ⌥9, or ⌥0 for desktop 10 | Switch to that desktop |
-| Click an app in the Apps menu | Open the app, or bring it to the front if it is running |
-| Hold ⌥ in the Apps menu | Each app changes to **Remove from Makadok** or **Keep in Makadok** |
-| Right-click an app icon in a Space | Pick a window, keep the app in makadok or remove it, or quit the app |
+| Click an app in the Favorites menu | Open the app, or bring it to the front if it is running |
+| Hold ⌥ in the Favorites menu | Each app changes to **Remove from Favorites** or **Add to Favorites** |
+| Right-click an app icon in a Space | Pick a window, move it to another desktop, add the app to Favorites or remove it, or quit the app |
 
-App icons show the same badges as the Dock, such as the unread count in Mail. A red dot on the Apps button
+App icons show the same badges as the Dock, such as the unread count in Mail. A red dot on the Favorites button
 means that an app in its menu has a badge.
+
+**Move to Desktop N** in the right-click menu moves the app's window to that desktop, and you go along with
+it. If the app has several windows on the desktop, pick the window in the submenu. macOS has no API that moves
+another app's window to a Space, so makadok holds the window by its title bar for half a second and presses
+**Switch to Desktop N**. Do not move the mouse during that time. A window without the green zoom button cannot
+be moved this way.
 
 The ⌥ number shortcuts replace the characters that ⌥ and a digit type, such as `¡` and `™`, in every app.
 
@@ -53,7 +60,8 @@ Quit hide the bar and put your Dock settings back.
 ### Turn on the desktop shortcuts
 
 macOS has no API that switches to a Space. makadok switches by pressing the **Switch to Desktop N** shortcut
-for you, for a click on a desktop number, for ⌥ and a digit, and for a click on a window on another desktop.
+for you: for a click on a desktop number, for ⌥ and a digit, for a click on a window on another desktop, and
+for **Move to Desktop N**.
 Turn these shortcuts on:
 
 1. Open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**.
@@ -134,11 +142,11 @@ makadok-uninstall
 ```
 
 `makadok-uninstall` stops the app, puts your Dock settings back, and removes the app, the LaunchAgent, the
-source checkout, and the two commands. Your pinned apps stay in `~/.config/makadok/pinned`.
+source checkout, and the two commands. Your favorite apps stay in `~/.config/makadok/pinned`.
 
 ## Configuration
 
-`~/.config/makadok/pinned` lists the pinned apps, one app path per line, in bar order. Edit it to reorder the
+`~/.config/makadok/pinned` lists the favorite apps, one app path per line, in menu order. Edit it to reorder the
 apps, then restart makadok. There is no settings window.
 
 ## Troubleshooting

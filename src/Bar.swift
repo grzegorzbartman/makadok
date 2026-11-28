@@ -11,6 +11,9 @@ final class Bar {
     let screen: NSScreen
     private let panel: NSPanel
     private let row = NSStackView()
+    private let appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), toolTip: "Apps") { _ in
+        NSWorkspace.shared.openApplication(at: Config.appsApp, configuration: NSWorkspace.OpenConfiguration())
+    }
     private unowned let controller: Controller
     private var shown: BarModel?
 
@@ -66,19 +69,21 @@ final class Bar {
     func show(_ model: BarModel) {
         guard model != shown else { return }
         shown = model
-        let symbol = NSImage(systemSymbolName: Config.launcherSymbol, accessibilityDescription: "Apps")!
-            .withSymbolConfiguration(.init(pointSize: Config.launcherSymbolSize, weight: .medium)
+        let favorites = NSImage(systemSymbolName: Config.favoritesSymbol, accessibilityDescription: "Favorites")!
+            .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
                 .applying(.init(hierarchicalColor: .labelColor)))!
-        let launcherButton = IconView(image: symbol, toolTip: "Apps", badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
+        let favoritesButton = IconView(image: favorites, toolTip: "Favorites", badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
             controller.showLaunchers(from: view)
         }
         let separator = NSBox()
         separator.boxType = .separator
         separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
         separator.heightAnchor.constraint(equalToConstant: Config.separatorHeight).isActive = true
-        row.setViews([launcherButton, separator] + model.display.spaces.map { spaceView($0, model) }, in: .leading)
-        row.setCustomSpacing(Config.groupSpacing, after: launcherButton)
+        let spaces = model.display.spaces.map { spaceView($0, model) }
+        row.setViews([appsButton, favoritesButton, separator] + spaces, in: .leading)
+        row.setCustomSpacing(Config.groupSpacing, after: favoritesButton)
         row.setCustomSpacing(Config.groupSpacing, after: separator)
+        spaces.forEach { row.setCustomSpacing(Config.spaceSpacing, after: $0) }
     }
 
     private func spaceView(_ space: Space, _ model: BarModel) -> SpaceView {
@@ -87,7 +92,7 @@ final class Bar {
             let name = Apps.name(app.pid)
             return IconView(image: NSRunningApplication(processIdentifier: app.pid)?.icon ?? NSImage(), toolTip: name,
                             dot: isCurrent && app.pid == model.frontmost, badge: model.badges[name],
-                            menu: { [unowned controller] in controller.menu(for: app) }) { [unowned controller] view in
+                            menu: { [unowned controller] in controller.menu(for: app, in: space) }) { [unowned controller] view in
                 controller.open(app, from: view)
             }
         }
@@ -161,19 +166,18 @@ final class IconView: NSView {
 
 final class SpaceView: NSView {
     private let isCurrent: Bool
-    private let isEmpty: Bool
     private let onClick: () -> Void
 
     init(number: Int?, isCurrent: Bool, icons: [IconView], onClick: @escaping () -> Void) {
         self.isCurrent = isCurrent
-        self.isEmpty = icons.isEmpty
         self.onClick = onClick
+        let isEmpty = icons.isEmpty
         super.init(frame: .zero)
         var views: [NSView] = icons
         if let number {
             let label = NSTextField(labelWithString: "\(number)")
             label.font = .monospacedDigitSystemFont(ofSize: Config.numberFontSize, weight: .semibold)
-            label.textColor = isCurrent ? .white : isEmpty ? .tertiaryLabelColor : .secondaryLabelColor
+            label.textColor = isCurrent ? .labelColor : isEmpty ? .tertiaryLabelColor : .secondaryLabelColor
             views.insert(label, at: 0)
         }
         let stack = NSStackView(views: views)
@@ -188,6 +192,7 @@ final class SpaceView: NSView {
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
             heightAnchor.constraint(equalToConstant: Config.pillHeight),
         ])
+        setContentHuggingPriority(.required, for: .horizontal)
         toolTip = number.map { "Desktop \($0)" } ?? "Full Screen"
     }
 
@@ -197,8 +202,8 @@ final class SpaceView: NSView {
     override func mouseDown(with event: NSEvent) { onClick() }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard isCurrent || !isEmpty else { return }
-        (isCurrent ? NSColor.controlAccentColor : NSColor.labelColor.withAlphaComponent(Config.pillFillAlpha)).setFill()
+        guard isCurrent else { return }
+        NSColor.labelColor.withAlphaComponent(Config.currentSpaceFillAlpha).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: Config.pillCornerRadius, yRadius: Config.pillCornerRadius).fill()
     }
 }

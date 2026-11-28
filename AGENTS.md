@@ -2,9 +2,10 @@
 
 Read this file before you change anything.
 
-makadok replaces the macOS Dock with a 40 pt bar along the bottom of every screen. The bar shows an Apps button
-with the pinned apps in a menu, the native macOS Spaces with the apps that have windows on each one, Trash, and
-Mission Control. ⌥1 to ⌥0 switch desktops. A click on an
+makadok replaces the macOS Dock with a 40 pt bar along the bottom of every screen. The bar shows the macOS Apps
+button, a Favorites button with the favorite apps in a menu, the native macOS Spaces with the apps that have
+windows on each one, Trash, and Mission Control. ⌥1 to ⌥0 switch desktops. The right-click menu moves a window
+to another desktop. A click on an
 app icon switches to that Space and focuses the window. The project is worth having because it uses native
 Spaces, keeps windows above the bar without a window manager, stays small, and asks for one permission.
 
@@ -31,8 +32,10 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 10. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makadok`). macOS keys the permission to
     it.
 11. **Keep tunable values in `src/Config.swift`.**
-12. **Keep the Swift code to about 1000 lines.** `wc -l src/*.swift` counts them. It is about 970 today.
-13. **Keep the bar for Spaces.** Pinned apps live in the Apps button menu, not as icons on the bar.
+12. **Keep the Swift code to about 1100 lines.** `wc -l src/*.swift` counts them. It is about 1050 today.
+13. **Keep the bar for Spaces.** Favorite apps live in the Favorites button menu, not as icons on the bar.
+14. **Look like macOS.** Use neutral, translucent label colors for state. The current Space has a light
+    gray fill, not the accent color. Space groups hug their content and never stretch.
 
 ## Code map
 
@@ -44,7 +47,7 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 | `src/Bar.swift` | The bar panel, `IconView`, `SpaceView` |
 | `src/Spaces.swift` | Model: `Display` → `Space` → `SpaceWindow`, read from the window server |
 | `src/Apps.swift` | Pinned apps file, Dock import, launcher list, badges from the Dock's Accessibility tree |
-| `src/Windows.swift` | Focus a window, read a title, press **Switch to Desktop N** |
+| `src/Windows.swift` | Focus a window, read titles, press **Switch to Desktop N**, move a window by dragging |
 | `src/DockControl.swift` | Save, change, and restore the Dock settings |
 | `src/Menu.swift` | Menu bar icon: version, update status, enable, permission, quit |
 | `src/Private.swift` | SkyLight and HIServices declarations, the window focus record |
@@ -76,6 +79,11 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   gives no Accessibility element for a window on another Space, so `kAXRaiseAction` cannot run either.
   `Controller.focus` presses **Switch to Desktop N** first and focuses the window on
   `activeSpaceDidChangeNotification`, with a 1 s fallback.
+- **Moving another app's window to a Space needs a drag.** Without SIP, `Windows.move` posts a mouse down
+  just right of the zoom button, presses **Switch to Desktop N**, and releases after 0.5 s (Amethyst's
+  method). Not verified on macOS 27 by the agent, because the agent cannot post events.
+- **An `NSStackView` stretches a view that has no intrinsic width.** `SpaceView` sets its horizontal hugging
+  priority to required, or the first Space fills the bar.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
   would read every key and need Accessibility for that.
 - **No titles and no focus without Accessibility.** Window titles come from `kAXTitleAttribute`. Focus uses
@@ -106,16 +114,17 @@ the user's real setup.
 
 1. The bar spans the full width of every screen, and no part of the Dock shows around it.
 2. A maximized window and a window from the green Fill button end at the top edge of the bar.
-3. The current Space is filled with the accent color. Switching Spaces with a gesture updates it within a
+3. The current Space has a light gray fill. Switching Spaces with a gesture updates it within a
    second.
 4. A click on an app icon on another Space switches to that Space and focuses that window.
 5. An app with two windows on one Space shows a window menu on click.
 6. A click on an empty desktop number switches to it when **Switch to Desktop N** is on. ⌥ and that digit
    do the same.
-7. The Apps button menu lists the pinned apps. Holding ⌥ shows **Remove from Makadok**, and right-click
-   **Keep in Makadok** on a Space icon adds an app. Both update `~/.config/makadok/pinned`.
-8. **Disable Makadok** hides the bar and gives the Dock its old size. **Enable Makadok** brings the bar back.
-9. The bar is readable in light and dark mode, and stays off fullscreen Spaces.
+7. The Favorites menu lists the favorite apps. Holding ⌥ shows **Remove from Favorites**, and right-click
+   **Add to Favorites** on a Space icon adds an app. Both update `~/.config/makadok/pinned`.
+8. Right-click **Move to Desktop N** moves the window there, and you follow it.
+9. **Disable Makadok** hides the bar and gives the Dock its old size. **Enable Makadok** brings the bar back.
+10. The bar is readable in light and dark mode, and stays off fullscreen Spaces.
 
 ## Code style
 

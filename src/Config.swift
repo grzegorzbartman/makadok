@@ -15,7 +15,8 @@ enum Config {
     static let pillCornerRadius: CGFloat = 10
     static let pillNumberPadding: CGFloat = 9
     static let pillIconPadding: CGFloat = 3
-    static let pillFillAlpha: CGFloat = 0.09
+    static let currentSpaceFillAlpha: CGFloat = 0.12
+    static let spaceSpacing: CGFloat = 6
     static let numberFontSize: CGFloat = 13
     static let badgeFontSize: CGFloat = 9
     static let badgeHeight: CGFloat = 13
@@ -25,14 +26,18 @@ enum Config {
     static let edgePadding: CGFloat = 8
     static let separatorHeight: CGFloat = 22
     static let menuOffset: CGFloat = 6
-    static let launcherSymbol = "square.grid.2x2"
-    static let launcherSymbolSize: CGFloat = 17
+    static let favoritesSymbol = "star"
+    static let favoritesSymbolSize: CGFloat = 16
     static let menuIconSize: CGFloat = 18
     static let runningDotSize: CGFloat = 5
     // ⌥1 to ⌥9 switch to desktops 1 to 9, ⌥0 to desktop 10. Virtual key codes of the ANSI digit keys.
     static let desktopKeyCodes: [UInt32] = [18, 19, 20, 21, 23, 22, 26, 28, 25, 29]
     static let hotkeySignature: OSType = 0x6D6B_646B
     static let spaceSwitchTimeout: TimeInterval = 1
+    static let titleBarGrabOffset: CGFloat = 4
+    static let raiseDelay: TimeInterval = 0.2
+    static let grabDelay: TimeInterval = 0.1
+    static let dragSwitchDelay: TimeInterval = 0.5
     static let minWindowSide: CGFloat = 50
     static let refreshInterval: TimeInterval = 1
     static let updateCheckInterval: TimeInterval = 6 * 3600

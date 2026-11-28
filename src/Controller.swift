@@ -5,7 +5,7 @@ final class Controller {
     private var bars: [Bar] = []
     private var pinned = Apps.loadPinned()
     private var displays: [Display] = []
-    private var pendingFocus: SpaceWindow?
+    private var pendingFocus: (window: SpaceWindow, then: () -> Void)?
 
     init() {
         let workspace = NSWorkspace.shared.notificationCenter
@@ -72,19 +72,26 @@ final class Controller {
             if index == pinned.count { menu.addItem(.separator()) }
             launcherItems(launcher, isPinned: index < pinned.count, badge: badges[Apps.name(launcher.url)]).forEach(menu.addItem)
         }
-        menu.addItem(.separator())
-        let apps = ClosureItem("Apps") {
-            NSWorkspace.shared.openApplication(at: Config.appsApp, configuration: NSWorkspace.OpenConfiguration())
-        }
-        apps.image = menuIcon(Config.appsApp)
-        menu.addItem(apps)
         popUp(menu, from: view)
     }
 
-    func menu(for app: AppWindows) -> NSMenu {
+    func menu(for app: AppWindows, in space: Space) -> NSMenu {
         let menu = NSMenu()
         windowItems(app).forEach(menu.addItem)
         menu.addItem(.separator())
+        let targets = displays.first { $0.spaces.contains(space) }?.spaces.filter { $0.desktop != nil && $0 != space } ?? []
+        for target in targets {
+            let item = moveItem(app.windows.first!, of: app, to: target)
+            if app.windows.count > 1 {
+                let titles = Windows.titles(app)
+                item.submenu = NSMenu()
+                for (index, id) in app.windows.enumerated() {
+                    item.submenu?.addItem(moveItem(id, of: app, to: target, title: titles[id] ?? "\(Apps.name(app.pid)) \(index + 1)"))
+                }
+            }
+            menu.addItem(item)
+        }
+        if !targets.isEmpty { menu.addItem(.separator()) }
         if let url = NSRunningApplication(processIdentifier: app.pid)?.bundleURL { menu.addItem(pinItem(url)) }
         menu.addItem(ClosureItem("Quit") { NSRunningApplication(processIdentifier: app.pid)?.terminate() })
         return menu
@@ -92,18 +99,35 @@ final class Controller {
 
     // A window on another Space has no Accessibility element, and fronting its process does not switch Spaces.
     // So the desktop shortcut switches first, and the window is focused once macOS reports the new Space.
-    private func focus(_ window: SpaceWindow) {
+    private func focus(_ window: SpaceWindow, then completion: @escaping () -> Void = {}) {
         guard let space = displays.flatMap(\.spaces).first(where: { $0.windows.contains(window) }), !isCurrent(space),
               let desktop = space.desktop, Windows.switchToDesktop(desktop)
-        else { return Windows.focus(window) }
-        pendingFocus = window
+        else {
+            Windows.focus(window)
+            return completion()
+        }
+        pendingFocus = (window, completion)
         DispatchQueue.main.asyncAfter(deadline: .now() + Config.spaceSwitchTimeout) { [unowned self] in focusPending() }
     }
 
     private func focusPending() {
-        guard let window = pendingFocus else { return }
+        guard let pending = pendingFocus else { return }
         pendingFocus = nil
-        Windows.focus(window)
+        Windows.focus(pending.window)
+        pending.then()
+    }
+
+    private func moveItem(_ id: CGWindowID, of app: AppWindows, to target: Space, title: String? = nil) -> ClosureItem {
+        ClosureItem(title ?? "Move to Desktop \(target.desktop!)") { [unowned self] in
+            let window = SpaceWindow(id: id, pid: app.pid)
+            focus(window) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Config.raiseDelay) {
+                    guard !Windows.move(window, toDesktop: target.desktop!) else { return }
+                    NSSound.beep()
+                    log("cannot move the window: it has no zoom button, or Switch to Desktop \(target.desktop!) is off")
+                }
+            }
+        }
     }
 
     private func isCurrent(_ space: Space) -> Bool {
@@ -154,7 +178,7 @@ final class Controller {
                 .withSymbolConfiguration(.init(pointSize: Config.runningDotSize, weight: .regular))
         }
         let pin = pinItem(launcher.url)
-        pin.title = isPinned ? "Remove \(name) from Makadok" : "Keep \(name) in Makadok"
+        pin.title = isPinned ? "Remove \(name) from Favorites" : "Add \(name) to Favorites"
         pin.image = open.image
         pin.isAlternate = true
         pin.keyEquivalentModifierMask = .option
@@ -169,7 +193,7 @@ final class Controller {
 
     private func pinItem(_ url: URL) -> ClosureItem {
         let index = pinned.firstIndex { Apps.isSameApp(url, $0) }
-        return ClosureItem(index == nil ? "Keep in Makadok" : "Remove from Makadok") { [unowned self] in
+        return ClosureItem(index == nil ? "Add to Favorites" : "Remove from Favorites") { [unowned self] in
             if let index { pinned.remove(at: index) } else { pinned.append(url) }
             Apps.savePinned(pinned)
             refresh()

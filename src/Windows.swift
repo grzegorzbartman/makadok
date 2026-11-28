@@ -15,6 +15,33 @@ enum Windows {
     // Without SIP disabled, the "Switch to Desktop N" shortcut is the only way to reach an empty Space. It
     // exists for desktops 1 to 16 as symbolic hotkeys 118 to 133.
     static func switchToDesktop(_ number: Int) -> Bool {
+        guard let press = desktopShortcut(number) else { return false }
+        press()
+        return true
+    }
+
+    // Without SIP disabled, macOS moves another app's window to a Space only while the user drags it. So this
+    // holds the window by its title bar, just right of the zoom button, and presses "Switch to Desktop N"
+    // (Amethyst's method). The window and the user both end up on that desktop.
+    static func move(_ window: SpaceWindow, toDesktop number: Int) -> Bool {
+        guard let press = desktopShortcut(number),
+              let element = axWindows(window.pid)[window.id],
+              let zoom = axElement(element, kAXZoomButtonAttribute), let zoomFrame = axFrame(zoom)
+        else { return false }
+        let grab = CGPoint(x: zoomFrame.maxX + Config.titleBarGrabOffset, y: zoomFrame.midY)
+        let home = CGEvent(source: nil)?.location ?? grab
+        for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseDragged] { postMouse(type, at: grab) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Config.grabDelay) {
+            press()
+            DispatchQueue.main.asyncAfter(deadline: .now() + Config.dragSwitchDelay) {
+                postMouse(.leftMouseUp, at: grab)
+                CGWarpMouseCursorPosition(home)
+            }
+        }
+        return true
+    }
+
+    private static func desktopShortcut(_ number: Int) -> (() -> Void)? {
         let domain = "com.apple.symbolichotkeys" as CFString
         CFPreferencesAppSynchronize(domain)
         guard (1...16).contains(number),
@@ -22,14 +49,21 @@ enum Windows {
               let hotkey = hotkeys[String(117 + number)] as? [String: Any],
               hotkey["enabled"] as? Bool == true,
               let parameters = (hotkey["value"] as? [String: Any])?["parameters"] as? [Int], parameters.count == 3
-        else { return false }
-        let source = CGEventSource(stateID: .hidSystemState)
-        for keyDown in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(parameters[1]), keyDown: keyDown)
-            event?.flags = CGEventFlags(rawValue: UInt64(parameters[2]))
-            event?.post(tap: .cghidEventTap)
+        else { return nil }
+        return {
+            let source = CGEventSource(stateID: .hidSystemState)
+            for keyDown in [true, false] {
+                let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(parameters[1]), keyDown: keyDown)
+                event?.flags = CGEventFlags(rawValue: UInt64(parameters[2]))
+                event?.post(tap: .cghidEventTap)
+            }
         }
-        return true
+    }
+
+    private static func postMouse(_ type: CGEventType, at point: CGPoint) {
+        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+        event?.flags = []
+        event?.post(tap: .cghidEventTap)
     }
 
     private static func axWindows(_ pid: pid_t) -> [CGWindowID: AXUIElement] {
@@ -52,4 +86,23 @@ func axChildren(_ element: AXUIElement, _ attribute: String = kAXChildrenAttribu
     var value: CFTypeRef?
     AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
     return value as? [AXUIElement] ?? []
+}
+
+func axElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
+          let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+    return (value as! AXUIElement)
+}
+
+func axFrame(_ element: AXUIElement) -> CGRect? {
+    var position: CFTypeRef?
+    var size: CFTypeRef?
+    var origin = CGPoint.zero
+    var extent = CGSize.zero
+    guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
+          AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
+          AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+          AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
+    return CGRect(origin: origin, size: extent)
 }
