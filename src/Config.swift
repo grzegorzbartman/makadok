@@ -1,6 +1,11 @@
 import AppKit
 import Carbon.HIToolbox
 
+/// A rect in units of the work area. The `CGFloat` parameters keep `1 / 2` from becoming integer division.
+private func unit(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> CGRect {
+    CGRect(x: x, y: y, width: width, height: height)
+}
+
 enum Config {
     static let barHeight: CGFloat = 40
     static let dockAutohideDelay: Double = 1000
@@ -41,25 +46,25 @@ enum Config {
     static let controlOption = controlKey | optionKey
 
     static let frameActions = [
-        FrameAction(name: "Fill Screen", frame: CGRect(x: 0, y: 0, width: 1, height: 1), combo: KeyCombo(key: kVK_Return, modifiers: controlOption)),
-        FrameAction(name: "Left Half", frame: CGRect(x: 0, y: 0, width: 1 / 2, height: 1), combo: KeyCombo(key: kVK_LeftArrow, modifiers: controlOption)),
-        FrameAction(name: "Right Half", frame: CGRect(x: 1 / 2, y: 0, width: 1 / 2, height: 1), combo: KeyCombo(key: kVK_RightArrow, modifiers: controlOption)),
-        FrameAction(name: "Center Half", frame: CGRect(x: 1 / 4, y: 0, width: 1 / 2, height: 1), combo: KeyCombo(key: kVK_ANSI_C, modifiers: controlOption)),
-        FrameAction(name: "Center Large", frame: CGRect(x: 1 / 12, y: 1 / 8, width: 10 / 12, height: 6 / 8), combo: KeyCombo(key: kVK_ANSI_M, modifiers: controlOption)),
-        FrameAction(name: "Right Quarter Top", frame: CGRect(x: 3 / 4, y: 0, width: 1 / 4, height: 1 / 2), combo: KeyCombo(key: kVK_ANSI_P, modifiers: controlOption)),
-        FrameAction(name: "Right Quarter Bottom", frame: CGRect(x: 3 / 4, y: 1 / 2, width: 1 / 4, height: 1 / 2), combo: KeyCombo(key: kVK_ANSI_L, modifiers: controlOption)),
-        FrameAction(name: "Right Quarter", frame: CGRect(x: 3 / 4, y: 0, width: 1 / 4, height: 1), combo: KeyCombo(key: kVK_ANSI_RightBracket, modifiers: controlOption)),
-        FrameAction(name: "Left Quarter", frame: CGRect(x: 0, y: 0, width: 1 / 4, height: 1), combo: KeyCombo(key: kVK_ANSI_LeftBracket, modifiers: controlOption)),
-        FrameAction(name: "Left Two Thirds", frame: CGRect(x: 0, y: 0, width: 2 / 3, height: 1), combo: KeyCombo(key: kVK_ANSI_W, modifiers: controlOption)),
-        FrameAction(name: "Right Two Thirds", frame: CGRect(x: 1 / 3, y: 0, width: 2 / 3, height: 1), combo: KeyCombo(key: kVK_ANSI_E, modifiers: controlOption)),
-        FrameAction(name: "Right Third", frame: CGRect(x: 2 / 3, y: 0, width: 1 / 3, height: 1), combo: KeyCombo(key: kVK_ANSI_D, modifiers: controlOption)),
-        FrameAction(name: "Left Third", frame: CGRect(x: 0, y: 0, width: 1 / 3, height: 1), combo: KeyCombo(key: kVK_ANSI_A, modifiers: controlOption)),
-        FrameAction(name: "Center Third", frame: CGRect(x: 1 / 3, y: 0, width: 1 / 3, height: 1), combo: KeyCombo(key: kVK_ANSI_S, modifiers: controlOption)),
-        FrameAction(name: "Right Quarter", frame: CGRect(x: 3 / 4, y: 0, width: 1 / 4, height: 1), combo: KeyCombo(key: kVK_ANSI_RightBracket, modifiers: optionKey | shiftKey)),
-        FrameAction(name: "Top Right", frame: CGRect(x: 1 / 2, y: 0, width: 1 / 2, height: 1 / 2), combo: KeyCombo(key: kVK_ANSI_T, modifiers: controlOption)),
-        FrameAction(name: "Bottom Right", frame: CGRect(x: 1 / 2, y: 1 / 2, width: 1 / 2, height: 1 / 2), combo: KeyCombo(key: kVK_ANSI_G, modifiers: controlOption)),
-        FrameAction(name: "Top Left", frame: CGRect(x: 0, y: 0, width: 1 / 2, height: 1 / 2), combo: KeyCombo(key: kVK_ANSI_R, modifiers: controlOption)),
-        FrameAction(name: "Bottom Left", frame: CGRect(x: 0, y: 1 / 2, width: 1 / 2, height: 1 / 2), combo: KeyCombo(key: kVK_ANSI_F, modifiers: controlOption)),
+        FrameAction(name: "Fill Screen", frame: unit(0, 0, 1, 1), combo: KeyCombo(key: kVK_Return, modifiers: controlOption)),
+        FrameAction(name: "Left Half", frame: unit(0, 0, 1 / 2, 1), combo: KeyCombo(key: kVK_LeftArrow, modifiers: controlOption)),
+        FrameAction(name: "Right Half", frame: unit(1 / 2, 0, 1 / 2, 1), combo: KeyCombo(key: kVK_RightArrow, modifiers: controlOption)),
+        FrameAction(name: "Center Half", frame: unit(1 / 4, 0, 1 / 2, 1), combo: KeyCombo(key: kVK_ANSI_C, modifiers: controlOption)),
+        FrameAction(name: "Center Large", frame: unit(1 / 12, 1 / 8, 10 / 12, 6 / 8), combo: KeyCombo(key: kVK_ANSI_M, modifiers: controlOption)),
+        FrameAction(name: "Right Quarter Top", frame: unit(3 / 4, 0, 1 / 4, 1 / 2), combo: KeyCombo(key: kVK_ANSI_P, modifiers: controlOption)),
+        FrameAction(name: "Right Quarter Bottom", frame: unit(3 / 4, 1 / 2, 1 / 4, 1 / 2), combo: KeyCombo(key: kVK_ANSI_L, modifiers: controlOption)),
+        FrameAction(name: "Right Quarter", frame: unit(3 / 4, 0, 1 / 4, 1), combo: KeyCombo(key: kVK_ANSI_RightBracket, modifiers: controlOption)),
+        FrameAction(name: "Left Quarter", frame: unit(0, 0, 1 / 4, 1), combo: KeyCombo(key: kVK_ANSI_LeftBracket, modifiers: controlOption)),
+        FrameAction(name: "Left Two Thirds", frame: unit(0, 0, 2 / 3, 1), combo: KeyCombo(key: kVK_ANSI_W, modifiers: controlOption)),
+        FrameAction(name: "Right Two Thirds", frame: unit(1 / 3, 0, 2 / 3, 1), combo: KeyCombo(key: kVK_ANSI_E, modifiers: controlOption)),
+        FrameAction(name: "Right Third", frame: unit(2 / 3, 0, 1 / 3, 1), combo: KeyCombo(key: kVK_ANSI_D, modifiers: controlOption)),
+        FrameAction(name: "Left Third", frame: unit(0, 0, 1 / 3, 1), combo: KeyCombo(key: kVK_ANSI_A, modifiers: controlOption)),
+        FrameAction(name: "Center Third", frame: unit(1 / 3, 0, 1 / 3, 1), combo: KeyCombo(key: kVK_ANSI_S, modifiers: controlOption)),
+        FrameAction(name: "Right Quarter", frame: unit(3 / 4, 0, 1 / 4, 1), combo: KeyCombo(key: kVK_ANSI_RightBracket, modifiers: optionKey | shiftKey)),
+        FrameAction(name: "Top Right", frame: unit(1 / 2, 0, 1 / 2, 1 / 2), combo: KeyCombo(key: kVK_ANSI_T, modifiers: controlOption)),
+        FrameAction(name: "Bottom Right", frame: unit(1 / 2, 1 / 2, 1 / 2, 1 / 2), combo: KeyCombo(key: kVK_ANSI_G, modifiers: controlOption)),
+        FrameAction(name: "Top Left", frame: unit(0, 0, 1 / 2, 1 / 2), combo: KeyCombo(key: kVK_ANSI_R, modifiers: controlOption)),
+        FrameAction(name: "Bottom Left", frame: unit(0, 1 / 2, 1 / 2, 1 / 2), combo: KeyCombo(key: kVK_ANSI_F, modifiers: controlOption)),
     ]
     // ⌥ with a, c, e, l, n, o, s, x, or z types a Polish letter and is never bound.
     static let tilingKeys: [(KeyCombo, Command)] = [

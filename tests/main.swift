@@ -59,6 +59,11 @@ let left = WindowFrame.frame(CGRect(x: 0, y: 0, width: 0.5, height: 1), in: area
 let right = WindowFrame.frame(CGRect(x: 0.5, y: 0, width: 0.5, height: 1), in: area, gap: 6)
 expect(right.minX - left.maxX == 6, "two halves leave one gap between them")
 expect(left.minX == 6 && right.maxX == 994, "halves keep the gap at the screen edges")
+let moomFrames = Config.frameActions.map(\.frame)
+expect(moomFrames.allSatisfy { $0.width > 0 && $0.height > 0 && $0.maxX <= 1.0001 && $0.maxY <= 1.0001 },
+       "every Move & Zoom action has a real size inside the work area")
+expect(moomFrames[1] == CGRect(x: 0, y: 0, width: 0.5, height: 1) && moomFrames[4].minX > 0.08 && moomFrames[13].width > 0.33,
+       "the halves, the large center, and the thirds keep their fractions")
 expect(WindowFrame.relative(right, in: area, gap: 6) == CGRect(x: 0.5, y: 0, width: 0.5, height: 1), "relative undoes frame")
 
 var desk = TiledDesktop()
