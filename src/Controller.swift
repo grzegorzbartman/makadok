@@ -172,8 +172,6 @@ final class Controller {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let focusedFloats = WindowFrame.focusedWindow().map { tiler.isFloating($0.window.id, in: space) } ?? false
-        menu.addItem(tileItem(focusedFloats ? "Tile Window" : "Float Window", .toggleFloat))
         menu.addItem(tileItem("Zoom Window", .zoom))
         menu.addItem(tileItem("Grow Window", .resize(Config.resizeStep)))
         menu.addItem(tileItem("Shrink Window", .resize(-Config.resizeStep)))
