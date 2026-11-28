@@ -134,7 +134,7 @@ final class Controller {
         let menu = NSMenu()
         if let space = currentSpace(), let desktop = space.desktop {
             if let layout = tiler.layout(space) {
-                addTilingItems(to: menu, space: space, desktop: desktop, layout: layout)
+                addTilingItems(to: menu, desktop: desktop, layout: layout)
             } else {
                 addMoveAndZoomItems(to: menu, desktop: desktop)
             }
@@ -164,7 +164,7 @@ final class Controller {
         menu.addItem(commandItem("Tile Desktop \(desktop)", .tiling(.on), combo: Config.toggleTilingKey))
     }
 
-    private func addTilingItems(to menu: NSMenu, space: Space, desktop: Int, layout: TileLayout) {
+    private func addTilingItems(to menu: NSMenu, desktop: Int, layout: TileLayout) {
         menu.addItem(.sectionHeader(title: "Tiling · Desktop \(desktop)"))
         for (title, value) in [("Dwindle", TileLayout.dwindle), ("Accordion", .accordion)] {
             let item = tileItem(title, .layout(value))
@@ -172,11 +172,9 @@ final class Controller {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        menu.addItem(tileItem("Zoom Window", .zoom))
         menu.addItem(tileItem("Grow Window", .resize(Config.resizeStep)))
         menu.addItem(tileItem("Shrink Window", .resize(-Config.resizeStep)))
         menu.addItem(tileItem("Balance Sizes", .balance))
-        menu.addItem(tileItem(tiler.hasTiledWindows(space) ? "Float All Windows" : "Tile All Windows", .toggleFloatAll))
         menu.addItem(.separator())
         menu.addItem(commandItem("Stop Tiling Desktop \(desktop)", .tiling(.off), combo: Config.toggleTilingKey))
     }

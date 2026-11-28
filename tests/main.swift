@@ -126,8 +126,8 @@ expect(parses("tile swap left") { if case .tile(.swap(.left)) = $0 { true } else
 expect(Command(arguments: ["tile", "sideways"]) == nil && Command(arguments: ["desktop", "x"]) == nil, "cli: unknown commands fail")
 expect(Command(arguments: ["tile", "on", "off"]) == nil && Command(arguments: ["desktop", "3", "4"]) == nil, "cli: extra words fail")
 
-let menuCommands: [TileCommand] = [.layout(.dwindle), .layout(.accordion), .zoom, .resize(Config.resizeStep),
-                                   .resize(-Config.resizeStep), .balance, .toggleFloatAll]
+let menuCommands: [TileCommand] = [.layout(.dwindle), .layout(.accordion), .resize(Config.resizeStep),
+                                   .resize(-Config.resizeStep), .balance]
 expect(menuCommands.allSatisfy { command in Config.tilingKeys.contains { if case .tile(command) = $0.1 { true } else { false } } },
        "every tiling item in the windows menu has a shortcut")
 
