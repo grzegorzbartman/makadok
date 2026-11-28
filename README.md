@@ -4,11 +4,11 @@ makadok replaces the macOS Dock with a slim bar along the bottom of the screen. 
 Spaces, the desktops from Mission Control, and the apps that have windows on each Space. Click an app icon to
 switch to its Space and bring its window to the front.
 
-```
-Apps Favorites │ (1 Safari Safari Ghostty)  2 Messages Mail  3 Sublime  4     Trash  Mission Control  Windows  CPU 9%  22/32 GB  855/995 GB
-```
+![makadok 0.2.2 on a tiled desktop: the bar at the bottom shows desktops 1 to 4 with one icon per window](docs/images/makadok-desktop.png)
 
-The current desktop, 1 here, has a light gray background.
+An illustration of makadok 0.2.2 on a tiled desktop. Desktop 1, the current one, has a light gray background
+and one icon per window. The right end shows Trash, Mission Control, the Windows button, and CPU, memory, and
+storage use.
 
 - **Native Spaces.** makadok uses the desktops that macOS already has. It has no workspaces of its own and
   needs no tiling window manager.
