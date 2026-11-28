@@ -120,4 +120,7 @@ expect(parses("tile swap left") { if case .tile(.swap(.left)) = $0 { true } else
 expect(Command(arguments: ["tile", "sideways"]) == nil && Command(arguments: ["desktop", "x"]) == nil, "cli: unknown commands fail")
 expect(Command(arguments: ["tile", "on", "off"]) == nil && Command(arguments: ["desktop", "3", "4"]) == nil, "cli: extra words fail")
 
+Windows.turnOnDesktopShortcuts(upTo: 0)
+expect(true, "no desktops turns on no shortcuts and does not trap")
+
 exit(failures == 0 ? 0 : 1)

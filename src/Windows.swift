@@ -51,7 +51,7 @@ enum Windows {
         CFPreferencesAppSynchronize(domain)
         var hotkeys = CFPreferencesCopyAppValue(name, domain) as? [String: Any] ?? [:]
         var turnedOn: [Int] = []
-        for number in 1...min(count, Config.desktopKeys.count) {
+        for number in stride(from: 1, through: min(count, Config.desktopKeys.count), by: 1) {
             let id = 117 + number
             let existing = hotkeys[String(id)] as? [String: Any]
             guard existing?["enabled"] as? Bool != true else { continue }
