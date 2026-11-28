@@ -38,6 +38,13 @@ enum Config {
     static let raiseDelay: TimeInterval = 0.2
     static let grabDelay: TimeInterval = 0.1
     static let dragSwitchDelay: TimeInterval = 0.5
+    static let statsFontSize: CGFloat = 12
+    static let statsSpacing: CGFloat = 10
+    static let statsIconSpacing: CGFloat = 3
+    static let statsInterval: TimeInterval = 5
+    static let cpuAlertPercent = 80
+    static let memoryAlertPercent: UInt64 = 80
+    static let storageAlertPercent = 90
     static let minWindowSide: CGFloat = 50
     static let refreshInterval: TimeInterval = 1
     static let updateCheckInterval: TimeInterval = 6 * 3600
@@ -50,4 +57,5 @@ enum Config {
     static let checkout = home.appendingPathComponent(".local/share/makadok")
     static let appsApp = URL(fileURLWithPath: "/System/Applications/Apps.app")
     static let missionControlApp = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
+    static let activityMonitorApp = URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")
 }

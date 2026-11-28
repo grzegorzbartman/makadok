@@ -5,21 +5,16 @@ struct SpaceWindow: Equatable {
     let pid: pid_t
 }
 
-struct AppWindows: Equatable {
-    let pid: pid_t
-    let windows: [CGWindowID]
-}
-
 struct Space: Equatable {
     let id: CGSSpaceID
     /// "Desktop N" as Mission Control numbers it, counted across displays. A fullscreen Space has none.
     let desktop: Int?
     let windows: [SpaceWindow]
 
-    var apps: [AppWindows] {
-        Dictionary(grouping: windows, by: \.pid)
-            .map { pid, windows in AppWindows(pid: pid, windows: windows.map(\.id)) }
-            .sorted { $0.windows.min()! < $1.windows.min()! }
+    /// Windows grouped by app, with apps and windows in the order they opened, so icons do not move on focus.
+    var icons: [SpaceWindow] {
+        let firstWindow = Dictionary(grouping: windows, by: \.pid).mapValues { $0.map(\.id).min()! }
+        return windows.sorted { (firstWindow[$0.pid]!, $0.id) < (firstWindow[$1.pid]!, $1.id) }
     }
 }
 

@@ -27,9 +27,9 @@ expect(displays.map(\.uuid) == ["A", "B"], "displays keep their order")
 expect(displays.map(\.current) == [2, 5], "current Space per display")
 expect(displays[0].spaces.map(\.desktop) == [1, nil, 2], "a fullscreen Space has no desktop number")
 expect(displays[1].spaces.map(\.desktop) == [3], "desktop numbers continue across displays")
-let apps = displays[0].spaces[0].apps
-expect(apps.map(\.pid) == [200, 100], "apps are ordered by their oldest window")
-expect(apps.last?.windows == [30, 20], "an app's windows stay front to back")
-expect(displays[0].spaces[2].apps.isEmpty, "an empty Space has no apps")
+let icons = displays[0].spaces[0].icons
+expect(icons.map(\.pid) == [200, 100, 100], "one icon per window, apps ordered by their oldest window")
+expect(icons.map(\.id) == [10, 20, 30], "an app's windows are ordered by when they opened")
+expect(displays[0].spaces[2].icons.isEmpty, "an empty Space has no icons")
 
 exit(failures == 0 ? 0 : 1)

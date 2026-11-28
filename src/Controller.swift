@@ -23,6 +23,7 @@ final class Controller {
                                                queue: .main) { [unowned self] _ in placeBars() }
         // No notification covers a window that opens, closes, or moves to another Space.
         Timer.scheduledTimer(withTimeInterval: Config.refreshInterval, repeats: true) { [unowned self] _ in refresh() }
+        Timer.scheduledTimer(withTimeInterval: Config.statsInterval, repeats: true) { [unowned self] _ in showStats() }
         Hotkeys.registerDesktopKeys { [unowned self] number in
             guard isEnabled, let space = displays.flatMap(\.spaces).first(where: { $0.desktop == number }) else { return NSSound.beep() }
             switchTo(space)
@@ -41,16 +42,6 @@ final class Controller {
     func quit() {
         DockControl.restore()
         NSApp.terminate(nil)
-    }
-
-    func open(_ app: AppWindows, from view: NSView) {
-        if app.windows.count == 1 {
-            focus(SpaceWindow(id: app.windows[0], pid: app.pid))
-            return
-        }
-        let menu = NSMenu()
-        windowItems(app).forEach(menu.addItem)
-        popUp(menu, from: view)
     }
 
     func switchTo(_ space: Space) {
@@ -75,31 +66,25 @@ final class Controller {
         popUp(menu, from: view)
     }
 
-    func menu(for app: AppWindows, in space: Space) -> NSMenu {
+    func menu(for window: SpaceWindow, in space: Space) -> NSMenu {
         let menu = NSMenu()
-        windowItems(app).forEach(menu.addItem)
-        menu.addItem(.separator())
-        let targets = displays.first { $0.spaces.contains(space) }?.spaces.filter { $0.desktop != nil && $0 != space } ?? []
-        for target in targets {
-            let item = moveItem(app.windows.first!, of: app, to: target)
-            if app.windows.count > 1 {
-                let titles = Windows.titles(app)
-                item.submenu = NSMenu()
-                for (index, id) in app.windows.enumerated() {
-                    item.submenu?.addItem(moveItem(id, of: app, to: target, title: titles[id] ?? "\(Apps.name(app.pid)) \(index + 1)"))
-                }
-            }
-            menu.addItem(item)
+        if let title = Windows.title(window) {
+            let titleItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            titleItem.isEnabled = false
+            menu.addItem(titleItem)
+            menu.addItem(.separator())
         }
+        let targets = displays.first { $0.spaces.contains(space) }?.spaces.filter { $0.desktop != nil && $0 != space } ?? []
+        targets.forEach { menu.addItem(moveItem(window, to: $0)) }
         if !targets.isEmpty { menu.addItem(.separator()) }
-        if let url = NSRunningApplication(processIdentifier: app.pid)?.bundleURL { menu.addItem(pinItem(url)) }
-        menu.addItem(ClosureItem("Quit") { NSRunningApplication(processIdentifier: app.pid)?.terminate() })
+        if let url = NSRunningApplication(processIdentifier: window.pid)?.bundleURL { menu.addItem(pinItem(url)) }
+        menu.addItem(ClosureItem("Quit \(Apps.name(window.pid))") { NSRunningApplication(processIdentifier: window.pid)?.terminate() })
         return menu
     }
 
     // A window on another Space has no Accessibility element, and fronting its process does not switch Spaces.
     // So the desktop shortcut switches first, and the window is focused once macOS reports the new Space.
-    private func focus(_ window: SpaceWindow, then completion: @escaping () -> Void = {}) {
+    func focus(_ window: SpaceWindow, then completion: @escaping () -> Void = {}) {
         guard let space = displays.flatMap(\.spaces).first(where: { $0.windows.contains(window) }), !isCurrent(space),
               let desktop = space.desktop, Windows.switchToDesktop(desktop)
         else {
@@ -117,12 +102,12 @@ final class Controller {
         pending.then()
     }
 
-    private func moveItem(_ id: CGWindowID, of app: AppWindows, to target: Space, title: String? = nil) -> ClosureItem {
-        ClosureItem(title ?? "Move to Desktop \(target.desktop!)") { [unowned self] in
-            let window = SpaceWindow(id: id, pid: app.pid)
+    private func moveItem(_ window: SpaceWindow, to target: Space) -> ClosureItem {
+        ClosureItem("Move to Desktop \(target.desktop!)") { [unowned self] in
+            let userDesktop = displays.flatMap(\.spaces).first(where: isCurrent)?.desktop
             focus(window) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + Config.raiseDelay) {
-                    guard !Windows.move(window, toDesktop: target.desktop!) else { return }
+                    guard !Windows.move(window, toDesktop: target.desktop!, returnTo: userDesktop) else { return }
                     NSSound.beep()
                     log("cannot move the window: it has no zoom button, or Switch to Desktop \(target.desktop!) is off")
                 }
@@ -138,6 +123,7 @@ final class Controller {
         bars.forEach { $0.close() }
         bars = isEnabled ? NSScreen.screens.map { Bar(screen: $0, controller: self) } : []
         refresh()
+        showStats()
     }
 
     private func refresh() {
@@ -152,16 +138,13 @@ final class Controller {
         }
     }
 
-    private func popUp(_ menu: NSMenu, from view: NSView) {
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), in: view)
+    private func showStats() {
+        let stats = Stats.read()
+        bars.forEach { $0.showStats(stats) }
     }
 
-    private func windowItems(_ app: AppWindows) -> [NSMenuItem] {
-        let titles = Windows.titles(app)
-        let name = Apps.name(app.pid)
-        return app.windows.enumerated().map { index, id in
-            ClosureItem(titles[id] ?? "\(name) \(index + 1)") { [unowned self] in focus(SpaceWindow(id: id, pid: app.pid)) }
-        }
+    private func popUp(_ menu: NSMenu, from view: NSView) {
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), in: view)
     }
 
     // Holding ⌥ in the menu swaps each app for its pin or unpin item, like alternate items in system menus.

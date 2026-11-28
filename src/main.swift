@@ -21,15 +21,15 @@ func printList() {
         for space in display.spaces {
             let label = space.desktop.map { "Desktop \($0)" } ?? "Full Screen"
             print("  \(label)\(space.id == display.current ? " (current)" : "") id=\(space.id)")
-            for app in space.apps {
-                let titles = Windows.titles(app)
-                print("    \(Apps.name(app.pid)): " + app.windows.map { titles[$0] ?? "#\($0)" }.joined(separator: " | "))
+            for window in space.icons {
+                print("    \(Apps.name(window.pid)) #\(window.id) \(Windows.title(window) ?? "")")
             }
         }
     }
     let launchers = Apps.launchers(pinned: Apps.loadPinned(), displays: displays)
     print("launchers: " + launchers.map { Apps.name($0.url) + ($0.pid == nil ? "" : "•") }.joined(separator: " "))
     print("badges: \(Apps.badges())")
+    print("stats: " + Stats.read().map(\.text).joined(separator: "  "))
     print("dock: \(DockControl.status)")
     print("AX trusted: \(AXIsProcessTrusted()), Spaces read in \(readTime) ms")
 }

@@ -6,7 +6,7 @@ switch to its Space and bring its window to the front.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
-│ ⊞ ☆ │ (1 Safari Ghostty Cursor)  2 Messages Mail  3 Sublime Text  4             │ 🗑 ⊞ │
+│ ⊞ ☆ │ (1 Safari Safari Ghostty)  2 Messages Mail  3 Sublime  4   CPU 9%  RAM 22/32 GB  SSD 855/995 GB 🗑 ⊞ │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -17,40 +17,41 @@ switch to its Space and bring its window to the front.
   manager such as Moom is needed.
 - **One permission.** makadok needs only **Device Control and Data Access**, which was called Accessibility
   before macOS 27. It needs no screen recording, so it shows app icons, not window thumbnails.
-- **Small enough to read.** makadok is about 1050 lines of Swift with no dependencies and no Xcode project.
+- **Small enough to read.** makadok is about 1150 lines of Swift with no dependencies and no Xcode project.
   The installer builds it from source on your Mac.
 
 ## Usage
 
-The bar has four parts, from left to right:
+The bar has five parts, from left to right:
 
 1. **Apps button.** Opens the macOS Apps launcher with all your apps.
 2. **Favorites button.** Opens a menu with your favorite apps, then the running apps that have no window on
    any Space. A dot beside an app means that it is running. On the first start, makadok copies the pinned
    apps from your Dock into the favorites.
-3. **Spaces.** One group per desktop, numbered like Mission Control numbers them, with the icons of the apps
-   that have windows there. The current desktop has a light gray background. An empty desktop shows only its
+3. **Spaces.** One group per desktop, numbered like Mission Control numbers them, with one icon per window.
+   Two Safari windows show two Safari icons. Hover over an icon to see the window title. The current desktop has a light gray background. An empty desktop shows only its
    number. A fullscreen app gets a group without a number.
-4. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
+4. **CPU, memory, and storage use.** The numbers match Activity Monitor and Finder, and update every 5
+   seconds. A number turns red at 80% CPU, 80% memory, or 90% storage. Click them to open Activity Monitor.
+5. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
 
 | Action | What happens |
 |---|---|
-| Click an app icon in a Space | Switch to that Space and focus the app's window |
-| Click an app icon that has several windows on that Space | Pick a window from a menu |
+| Click a window icon in a Space | Switch to that Space and focus that window |
 | Click a Space number | Switch to that Space |
 | Press ⌥1 to ⌥9, or ⌥0 for desktop 10 | Switch to that desktop |
 | Click an app in the Favorites menu | Open the app, or bring it to the front if it is running |
 | Hold ⌥ in the Favorites menu | Each app changes to **Remove from Favorites** or **Add to Favorites** |
-| Right-click an app icon in a Space | Pick a window, move it to another desktop, add the app to Favorites or remove it, or quit the app |
+| Right-click a window icon | Move the window to another desktop, add the app to Favorites or remove it, or quit the app |
 
 App icons show the same badges as the Dock, such as the unread count in Mail. A red dot on the Favorites button
 means that an app in its menu has a badge.
 
-**Move to Desktop N** in the right-click menu moves the app's window to that desktop, and you go along with
-it. If the app has several windows on the desktop, pick the window in the submenu. macOS has no API that moves
-another app's window to a Space, so makadok holds the window by its title bar for half a second and presses
-**Switch to Desktop N**. Do not move the mouse during that time. A window without the green zoom button cannot
-be moved this way.
+**Move to Desktop N** in the right-click menu moves the window to that desktop, and you stay on your desktop.
+macOS has no API that moves another app's window to a Space without SIP disabled. makadok holds the window by
+its title bar, presses **Switch to Desktop N**, releases the window, and switches you back. You see the two
+desktop switches, which take about one second. Do not move the mouse during that time. A window without the
+green zoom button cannot be moved this way.
 
 The ⌥ number shortcuts replace the characters that ⌥ and a digit type, such as `¡` and `™`, in every app.
 

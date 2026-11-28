@@ -14,6 +14,7 @@ final class Bar {
     private let appsButton = IconView(image: NSWorkspace.shared.icon(forFile: Config.appsApp.path), toolTip: "Apps") { _ in
         NSWorkspace.shared.openApplication(at: Config.appsApp, configuration: NSWorkspace.OpenConfiguration())
     }
+    private let statsView = StatsView()
     private unowned let controller: Controller
     private var shown: BarModel?
 
@@ -32,11 +33,13 @@ final class Bar {
 
         let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask)[0]
         row.setViews([
+            statsView,
             IconView(image: NSImage(named: NSImage.trashEmptyName)!, toolTip: "Trash") { _ in NSWorkspace.shared.open(trash) },
             IconView(image: NSWorkspace.shared.icon(forFile: Config.missionControlApp.path), toolTip: "Mission Control") { _ in
                 NSWorkspace.shared.openApplication(at: Config.missionControlApp, configuration: NSWorkspace.OpenConfiguration())
             },
         ], in: .trailing)
+        row.setCustomSpacing(Config.groupSpacing * 2, after: statsView)
 
         let glass = NSGlassEffectView()
         let content = NSView()
@@ -66,13 +69,15 @@ final class Bar {
 
     func close() { panel.close() }
 
+    func showStats(_ stats: [Stat]) { statsView.show(stats) }
+
     func show(_ model: BarModel) {
         guard model != shown else { return }
         shown = model
         let favorites = NSImage(systemSymbolName: Config.favoritesSymbol, accessibilityDescription: "Favorites")!
             .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
                 .applying(.init(hierarchicalColor: .labelColor)))!
-        let favoritesButton = IconView(image: favorites, toolTip: "Favorites", badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
+        let favoritesButton = IconView(image: favorites, toolTip: { "Favorites" }, badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
             controller.showLaunchers(from: view)
         }
         let separator = NSBox()
@@ -88,12 +93,16 @@ final class Bar {
 
     private func spaceView(_ space: Space, _ model: BarModel) -> SpaceView {
         let isCurrent = space.id == model.display.current
-        let icons = space.apps.map { app in
-            let name = Apps.name(app.pid)
-            return IconView(image: NSRunningApplication(processIdentifier: app.pid)?.icon ?? NSImage(), toolTip: name,
-                            dot: isCurrent && app.pid == model.frontmost, badge: model.badges[name],
-                            menu: { [unowned controller] in controller.menu(for: app, in: space) }) { [unowned controller] view in
-                controller.open(app, from: view)
+        let focused = isCurrent ? space.windows.first { $0.pid == model.frontmost } : nil
+        let ordered = space.icons
+        let icons = ordered.enumerated().map { index, window in
+            let name = Apps.name(window.pid)
+            let isFirstOfApp = index == 0 || ordered[index - 1].pid != window.pid
+            return IconView(image: NSRunningApplication(processIdentifier: window.pid)?.icon ?? NSImage(),
+                            toolTip: { Windows.title(window).map { "\(name): \($0)" } ?? name },
+                            dot: window == focused, badge: isFirstOfApp ? model.badges[name] : nil,
+                            menu: { [unowned controller] in controller.menu(for: window, in: space) }) { [unowned controller] _ in
+                controller.focus(window)
             }
         }
         return SpaceView(number: space.desktop, isCurrent: isCurrent, icons: icons) { [unowned controller] in
@@ -102,29 +111,39 @@ final class Bar {
     }
 }
 
-final class IconView: NSView {
+final class IconView: NSView, NSViewToolTipOwner {
     private let image: NSImage
+    private let toolTipText: () -> String
     private let dot: Bool
     private let badge: String?
     private let onClick: (NSView) -> Void
     private let contextMenu: (() -> NSMenu)?
     private var hovering = false { didSet { needsDisplay = true } }
 
-    init(image: NSImage, toolTip: String, dot: Bool = false, badge: String? = nil,
+    convenience init(image: NSImage, toolTip: String, onClick: @escaping (NSView) -> Void) {
+        self.init(image: image, toolTip: { toolTip }, onClick: onClick)
+    }
+
+    init(image: NSImage, toolTip: @escaping () -> String, dot: Bool = false, badge: String? = nil,
          menu: (() -> NSMenu)? = nil, onClick: @escaping (NSView) -> Void) {
         self.image = image
+        self.toolTipText = toolTip
         self.dot = dot
         self.badge = badge
         self.contextMenu = menu
         self.onClick = onClick
         super.init(frame: NSRect(x: 0, y: 0, width: Config.cellSize, height: Config.cellSize))
-        self.toolTip = toolTip
+        addToolTip(bounds, owner: self, userData: nil)
         widthAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
         heightAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
+        toolTipText()
+    }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) { hovering = true }

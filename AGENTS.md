@@ -3,8 +3,8 @@
 Read this file before you change anything.
 
 makadok replaces the macOS Dock with a 40 pt bar along the bottom of every screen. The bar shows the macOS Apps
-button, a Favorites button with the favorite apps in a menu, the native macOS Spaces with the apps that have
-windows on each one, Trash, and Mission Control. ⌥1 to ⌥0 switch desktops. The right-click menu moves a window
+button, a Favorites button with the favorite apps in a menu, the native macOS Spaces with one icon per window,
+CPU, memory, and storage use, Trash, and Mission Control. ⌥1 to ⌥0 switch desktops. The right-click menu moves a window
 to another desktop. A click on an
 app icon switches to that Space and focuses the window. The project is worth having because it uses native
 Spaces, keeps windows above the bar without a window manager, stays small, and asks for one permission.
@@ -32,7 +32,7 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 10. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makadok`). macOS keys the permission to
     it.
 11. **Keep tunable values in `src/Config.swift`.**
-12. **Keep the Swift code to about 1100 lines.** `wc -l src/*.swift` counts them. It is about 1050 today.
+12. **Keep the Swift code to about 1200 lines.** `wc -l src/*.swift` counts them. It is about 1150 today.
 13. **Keep the bar for Spaces.** Favorite apps live in the Favorites button menu, not as icons on the bar.
 14. **Look like macOS.** Use neutral, translucent label colors for state. The current Space has a light
     gray fill, not the accent color. Space groups hug their content and never stretch.
@@ -45,6 +45,7 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 | `src/Controller.swift` | Refresh loop, bars per screen, click and menu actions, Apps menu, enable and disable |
 | `src/Hotkeys.swift` | ⌥1 to ⌥0 through Carbon `RegisterEventHotKey` |
 | `src/Bar.swift` | The bar panel, `IconView`, `SpaceView` |
+| `src/Stats.swift` | CPU, memory, and storage numbers ported from makaron, and `StatsView` |
 | `src/Spaces.swift` | Model: `Display` → `Space` → `SpaceWindow`, read from the window server |
 | `src/Apps.swift` | Pinned apps file, Dock import, launcher list, badges from the Dock's Accessibility tree |
 | `src/Windows.swift` | Focus a window, read titles, press **Switch to Desktop N**, move a window by dragging |
@@ -52,11 +53,12 @@ Spaces, keeps windows above the bar without a window manager, stays small, and a
 | `src/Menu.swift` | Menu bar icon: version, update status, enable, permission, quit |
 | `src/Private.swift` | SkyLight and HIServices declarations, the window focus record |
 | `src/Config.swift` | Sizes, intervals, paths |
-| `tests/main.swift` | Tests for `Spaces.displays` and `Space.apps` |
+| `tests/main.swift` | Tests for `Spaces.displays` and `Space.icons` |
 
 One refresh runs `Spaces.snapshot` and `Apps.badges`, then `Bar.show` for every screen.
 `Bar.show` rebuilds the views only when the `BarModel` changed. The refresh runs every second and on every
-`NSWorkspace` Space and app notification.
+`NSWorkspace` Space and app notification. `Stats.read` runs every 5 seconds and updates `StatsView` in place,
+so the Space icons are not rebuilt for a new CPU number.
 
 ## Facts learned the hard way
 
@@ -81,7 +83,8 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   `activeSpaceDidChangeNotification`, with a 1 s fallback.
 - **Moving another app's window to a Space needs a drag.** Without SIP, `Windows.move` posts a mouse down
   just right of the zoom button, presses **Switch to Desktop N**, and releases after 0.5 s (Amethyst's
-  method). Verified by the user on macOS 27.2.1.
+  method). Verified by the user on macOS 27.2.1. The user goes along with the window, so `Windows.move`
+  then presses the shortcut of the desktop the user started on.
 - **An `NSStackView` stretches a view that has no intrinsic width.** `SpaceView` sets its horizontal hugging
   priority to required, or the first Space fills the bar.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
@@ -117,12 +120,12 @@ the user's real setup.
 3. The current Space has a light gray fill. Switching Spaces with a gesture updates it within a
    second.
 4. A click on an app icon on another Space switches to that Space and focuses that window.
-5. An app with two windows on one Space shows a window menu on click.
+5. Two windows of one app on one Space show two icons. Hovering shows each window title.
 6. A click on an empty desktop number switches to it when **Switch to Desktop N** is on. ⌥ and that digit
    do the same.
 7. The Favorites menu lists the favorite apps. Holding ⌥ shows **Remove from Favorites**, and right-click
    **Add to Favorites** on a Space icon adds an app. Both update `~/.config/makadok/pinned`.
-8. Right-click **Move to Desktop N** moves the window there, and you follow it.
+8. Right-click **Move to Desktop N** moves the window there, and you end on your starting desktop.
 9. **Disable Makadok** hides the bar and gives the Dock its old size. **Enable Makadok** brings the bar back.
 10. The bar is readable in light and dark mode, and stays off fullscreen Spaces.
 

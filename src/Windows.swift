@@ -8,8 +8,8 @@ enum Windows {
         }
     }
 
-    static func titles(_ app: AppWindows) -> [CGWindowID: String] {
-        axWindows(app.pid).compactMapValues { axString($0, kAXTitleAttribute) }
+    static func title(_ window: SpaceWindow) -> String? {
+        axWindows(window.pid)[window.id].flatMap { axString($0, kAXTitleAttribute) }
     }
 
     // Without SIP disabled, the "Switch to Desktop N" shortcut is the only way to reach an empty Space. It
@@ -22,8 +22,8 @@ enum Windows {
 
     // Without SIP disabled, macOS moves another app's window to a Space only while the user drags it. So this
     // holds the window by its title bar, just right of the zoom button, and presses "Switch to Desktop N"
-    // (Amethyst's method). The window and the user both end up on that desktop.
-    static func move(_ window: SpaceWindow, toDesktop number: Int) -> Bool {
+    // (Amethyst's method). The user goes along, so afterwards the shortcut of returnDesktop takes them back.
+    static func move(_ window: SpaceWindow, toDesktop number: Int, returnTo returnDesktop: Int?) -> Bool {
         guard let press = desktopShortcut(number),
               let element = axWindows(window.pid)[window.id],
               let zoom = axElement(element, kAXZoomButtonAttribute), let zoomFrame = axFrame(zoom)
@@ -36,6 +36,8 @@ enum Windows {
             DispatchQueue.main.asyncAfter(deadline: .now() + Config.dragSwitchDelay) {
                 postMouse(.leftMouseUp, at: grab)
                 CGWarpMouseCursorPosition(home)
+                guard let goBack = returnDesktop.flatMap(desktopShortcut) else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Config.grabDelay, execute: goBack)
             }
         }
         return true
