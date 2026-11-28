@@ -48,11 +48,10 @@ final class Bar {
         row.setViews([
             IconView(image: NSImage(named: NSImage.trashEmptyName)!, label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
             missionControl,
-            statsView,
             windowsButton,
+            statsView,
         ], in: .trailing)
-        row.setCustomSpacing(Config.statsGap, after: statsView)
-        row.setCustomSpacing(Config.statsGap, after: missionControl)
+        row.setCustomSpacing(Config.statsGap, after: windowsButton)
         separator.boxType = .separator
         separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
         separator.heightAnchor.constraint(equalToConstant: Config.separatorHeight).isActive = true

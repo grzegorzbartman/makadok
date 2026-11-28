@@ -74,7 +74,8 @@ launchctl bootstrap "gui/$(id -u)" "$PLIST"
 mkdir -p "$BIN"
 ln -sf "$here/bin/makadok-update" "$BIN/makadok-update"
 ln -sf "$here/uninstall.sh" "$BIN/makadok-uninstall"
+ln -sf "$APP/Contents/MacOS/Makadok" "$BIN/makadok"
 
 echo "Installed $APP ($(git describe --tags --always 2>/dev/null || echo dev))."
 echo "Grant it Privacy & Security > Device Control and Data Access (Accessibility) when asked."
-case ":$PATH:" in *":$BIN:"*) ;; *) echo "Add $BIN to PATH to use makadok-update and makadok-uninstall." ;; esac
+case ":$PATH:" in *":$BIN:"*) ;; *) echo "Add $BIN to PATH to use makadok, makadok-update, and makadok-uninstall." ;; esac

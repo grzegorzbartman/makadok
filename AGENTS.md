@@ -19,7 +19,7 @@ Spaces, needs no window manager, stays small, and asks for one permission.
    `CGSManagedDisplaySetCurrentSpace`.
 3. **Give the Dock settings back.** `DockControl.takeOver` saves the user's values once in
    `~/Library/Application Support/Makadok/dock-backup.plist`. **Disable Makadok**, **Quit Makadok**,
-   `--restore`, and `uninstall.sh` call `DockControl.restore`. SIGTERM does not restore on purpose: at logout
+   `makadok restore`, and `uninstall.sh` call `DockControl.restore`. SIGTERM does not restore on purpose: at logout
    the Dock keeps the makadok values, so login does not restart the Dock.
 4. **Depend on no third-party window manager.** Users do not have Moom or AeroSpace. makadok moves and resizes
    windows only on a Move & Zoom command and on desktops where the user turned tiling on.
@@ -32,7 +32,7 @@ Spaces, needs no window manager, stays small, and asks for one permission.
 10. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makadok`). macOS keys the permission to
     it.
 11. **Keep tunable values in `src/Config.swift`.**
-12. **Keep the Swift code to about 2500 lines.** `wc -l src/*.swift` counts them. It is about 2000 today.
+12. **Keep the Swift code to about 2500 lines.** `wc -l src/*.swift` counts them. It is about 2200 today.
 13. **Keep the bar for Spaces.** Favorite apps live in the Favorites button menu, not as icons on the bar.
 14. **Look like macOS.** Use neutral, translucent label colors for state. The current Space has a light
     gray fill, not the accent color. Space groups hug their content and never stretch.
@@ -44,7 +44,8 @@ Spaces, needs no window manager, stays small, and asks for one permission.
 
 | File | Responsibility |
 |---|---|
-| `src/main.swift` | Entry point, `--list`, `--restore`, log, permission prompt |
+| `src/main.swift` | Entry point, `list`, `restore`, CLI dispatch, log, permission prompt |
+| `src/CLI.swift` | Usage, `Command(arguments:)`, sending a command to the running app |
 | `src/Controller.swift` | Refresh loop, bars per screen, menus, `Command` dispatch, key bindings per desktop |
 | `src/Hotkeys.swift` | Carbon `RegisterEventHotKey` for a list of `KeyCombo`s, reports combos another app owns |
 | `src/WindowFrame.swift` | Work area above the bar, Moom's gap math, setting a frame the way Rectangle does |
@@ -99,8 +100,11 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   Space of its own at absolute level 0 (SketchyBar's sticky bar), so it stays still like the Dock.
 - **The bar draws its own hover labels.** `HoverLabel` shows the app name and window title above the hovered
   icon, the way the Dock names an icon.
-- **macOS creates the Switch to Desktop N shortcut of a new desktop turned off.** Without it, ⌥N and a click on
-  the desktop number do nothing. Seen with desktop 5: the `AppleSymbolicHotKeys` entry 122 did not exist.
+- **macOS creates the Switch to Desktop N shortcut of a new desktop turned off, or not at all.** Seen with
+  desktop 5: the `AppleSymbolicHotKeys` entry 122 did not exist. `Windows.turnOnDesktopShortcuts` adds the
+  missing ones as Ctrl+N whenever the number of desktops changes. It writes the preferences, and
+  `CGSSetSymbolicHotKeyValue` and `CGSSetSymbolicHotKeyEnabled` make them work without a logout. The user
+  agreed to this on 2026-11-28.
 - **Accessibility reaches only the windows of the current desktop.** The tiler lays out a desktop when it
   becomes current, and it never touches windows on other desktops.
 - **makadok's own frame changes send window moved and resized events.** The tiler ignores those events for
@@ -110,6 +114,10 @@ Verified on macOS 27.2.1. Do not "fix" them away.
 - **`CGRect(x: 1 / 2, ...)` is integer division.** CGRect has an `Int` initializer, so all-integer literals
   pick it and `1 / 2` becomes 0. Write Move & Zoom fractions through `unit(_:_:_:_:)` in `Config.swift`. A test
   checks every configured action.
+- **The CLI runs without Accessibility.** A command typed in a shell runs with the shell's permissions, so
+  `makadok` posts the command as a distributed notification, and the running app, which holds the permission,
+  runs it. `makadok list` reads Spaces and window frames without Accessibility, so an agent can check a layout.
+- **Apps with a minimum window size overlap their tile.** Safari stays at about 574 pt wide in a narrower tile.
 - **Two apps cannot own the same hot key.** `RegisterEventHotKey` fails for a combo that Moom holds. The
   Windows menu reports the count.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
@@ -128,11 +136,11 @@ SWIFT_FLAGS=-warnings-as-errors ./build.sh
 scripts/test.sh
 scripts/check-permissions.sh
 shellcheck --severity=warning build.sh install.sh uninstall.sh bin/makadok-update scripts/*.sh
-build/Makadok.app/Contents/MacOS/Makadok --list
+build/Makadok.app/Contents/MacOS/Makadok list
 wc -l src/*.swift
 ```
 
-A live run from `build/` changes the user's Dock. Run `build/Makadok.app/Contents/MacOS/Makadok --restore`
+A live run from `build/` changes the user's Dock. Run `build/Makadok.app/Contents/MacOS/Makadok restore`
 after you stop it. You cannot see the screen or click, so ask the human to run the manual checklist.
 
 Ask before you run `install.sh`, `uninstall.sh`, `scripts/signing-cert.sh`, `tccutil`, or `launchctl` against

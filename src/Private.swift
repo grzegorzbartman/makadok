@@ -86,3 +86,12 @@ func makeSticky(_ windowNumber: Int) {
     }
     SLSSpaceAddWindowsAndRemoveFromSpaces(cgsConnection, stickySpace, [windowNumber] as CFArray, 0x7)
 }
+
+// Mac Mouse Fix sets the Mission Control shortcuts the same way. The change applies at once and lasts until
+// logout, so the preferences are written too.
+@_silgen_name("CGSSetSymbolicHotKeyValue") @discardableResult
+func CGSSetSymbolicHotKeyValue(_ hotKey: Int, _ character: UInt16, _ keyCode: UInt16, _ modifiers: UInt32) -> CGError
+
+// AltTab turns the system ⌘⇥ off and on with the same call.
+@_silgen_name("CGSSetSymbolicHotKeyEnabled") @discardableResult
+func CGSSetSymbolicHotKeyEnabled(_ hotKey: Int, _ isEnabled: Bool) -> CGError

@@ -5,7 +5,7 @@ Spaces, the desktops from Mission Control, and the apps that have windows on eac
 switch to its Space and bring its window to the front.
 
 ```
-Apps Favorites │ (1 Safari Safari Ghostty)  2 Messages Mail  3 Sublime  4     Trash  Mission Control  CPU 9%  22/32 GB  855/995 GB  Windows
+Apps Favorites │ (1 Safari Safari Ghostty)  2 Messages Mail  3 Sublime  4     Trash  Mission Control  Windows  CPU 9%  22/32 GB  855/995 GB
 ```
 
 The current desktop, 1 here, has a light gray background.
@@ -18,7 +18,7 @@ The current desktop, 1 here, has a light gray background.
   desktops where you turn it on.
 - **One permission.** makadok needs only **Device Control and Data Access**, which was called Accessibility
   before macOS 27. It needs no screen recording, so it shows app icons, not window thumbnails.
-- **Small enough to read.** makadok is about 2000 lines of Swift with no dependencies and no Xcode project.
+- **Small enough to read.** makadok is about 2200 lines of Swift with no dependencies and no Xcode project.
   The installer builds it from source on your Mac.
 
 ## Usage
@@ -34,10 +34,10 @@ The bar has six parts, from left to right:
    current desktop has a light gray background. An empty desktop shows only its number. A fullscreen app gets
    a group without a number.
 4. **Trash and Mission Control.** Use Mission Control to add or remove desktops.
-5. **CPU, memory, and storage use.** The numbers match Activity Monitor and Finder, and update every 5
-   seconds. A number turns red at 80% CPU, 80% memory, or 90% storage. Click them to open Activity Monitor.
-6. **Windows button.** Opens the Move & Zoom actions and the tiling settings of the current desktop. See
+5. **Windows button.** Opens the Move & Zoom actions and the tiling settings of the current desktop. See
    [Window management](#window-management).
+6. **CPU, memory, and storage use.** The numbers match Activity Monitor and Finder, and update every 5
+   seconds. A number turns red at 80% CPU, 80% memory, or 90% storage. Click them to open Activity Monitor.
 
 | Action | What happens |
 |---|---|
@@ -45,6 +45,7 @@ The bar has six parts, from left to right:
 | Click a Space number | Switch to that Space |
 | Press ⌥1 to ⌥9, or ⌥0 for desktop 10 | Switch to that desktop |
 | Press ⌥⇧1 to ⌥⇧9, or ⌥⇧0 | Move the focused window to that desktop |
+| Press ⌥← or ⌥→ | Switch to the previous or next desktop |
 | Click an app in the Favorites menu | Open the app, or bring it to the front if it is running |
 | Hold ⌥ in the Favorites menu | Each app changes to **Remove from Favorites** or **Add to Favorites** |
 | Right-click a window icon | Move the window to another desktop, add the app to Favorites or remove it, or quit the app |
@@ -59,21 +60,18 @@ desktop switches, which take about one second. Do not move the mouse during that
 green zoom button cannot be moved this way.
 
 The ⌥ number shortcuts replace the characters that ⌥ and a digit type, such as `¡` and `™`, in every app.
+⌥← and ⌥→ replace the jump by word in text fields.
 
 The menu bar icon has the version, the update status, **Disable Makadok**, and **Quit Makadok**. Disable and
 Quit hide the bar and put your Dock settings back.
 
-### Turn on the desktop shortcuts
+### Desktop shortcuts
 
 macOS has no API that switches to a Space. makadok switches by pressing the **Switch to Desktop N** shortcut
 for you: for a click on a desktop number, for ⌥ and a digit, for a click on a window on another desktop, and
-for **Move to Desktop N**. Turn these shortcuts on:
-
-1. Open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**.
-2. Turn on **Switch to Desktop 1** and the shortcuts for your other desktops.
-
-macOS adds the shortcut of a new desktop turned off. After you add a desktop in Mission Control, turn its
-shortcut on, or ⌥ and its number do nothing.
+for moving a window. macOS adds the shortcut of a new desktop turned off, so makadok turns on the missing
+shortcuts as Ctrl+1 to Ctrl+0 for desktops 1 to 10, and keeps any key you chose. Desktops 11 to 16 have no
+shortcut.
 
 ## Window management
 
@@ -132,11 +130,31 @@ These shortcuts work on every desktop:
 |---|---|
 | ⌥1 to ⌥9, ⌥0 | Switch to desktop 1 to 10 |
 | ⌥⇧1 to ⌥⇧9, ⌥⇧0 | Move the focused window to desktop 1 to 10, and stay on your desktop |
-| ⌥` | Switch to the previous desktop |
+| ⌘⌥← ⌘⌥→ | Move the focused window to the desktop on the left or right |
+| ⌥← ⌥→ | Switch to the desktop on the left or right |
+| ⌥` | Switch back to the desktop you came from |
 | ⌥⇧T | Turn tiling on or off for this desktop |
+
+An app with a minimum window size, such as Safari, can be wider than its tile and overlap its neighbor.
 
 macOS lets makadok resize only the windows of the current desktop. A tiled desktop arranges its windows when
 you switch to it, so the windows may jump into place right after the switch.
+
+## Command line
+
+The installer links `makadok` into `~/.local/bin`. The commands go to the running app, which acts on the
+focused window, so scripts and other tools can drive makadok:
+
+```bash
+makadok list               # desktops, windows with frames, tiled desktops
+makadok desktop 3          # also: desktop next, desktop previous, desktop back
+makadok move-to-desktop 2  # also: move-to-desktop next, move-to-desktop previous
+makadok frame left-half    # any Move & Zoom action, named in lowercase with dashes
+makadok tile on            # also: off, toggle
+makadok tile swap left     # also: focus, dwindle, accordion, float, float-all, zoom, grow, shrink, balance
+```
+
+Run `makadok help` for the full list.
 
 ## How makadok handles the Dock
 
@@ -149,7 +167,7 @@ hides the Dock. When makadok starts, it saves your values for these Dock setting
 | `autohide-delay` | `1000`, so the hidden Dock does not come back when the pointer reaches the edge |
 
 The Dock restarts once to apply them. Your pinned Dock apps stay in the Dock. **Disable Makadok**, **Quit
-Makadok**, `makadok-uninstall`, and `Makadok --restore` put your saved values back. When macOS stops makadok
+Makadok**, `makadok-uninstall`, and `makadok restore` put your saved values back. When macOS stops makadok
 at logout, the Dock keeps the makadok values, so the Dock does not restart at every login.
 
 A hidden Dock reserves no space, so maximized windows and the green Fill button reach the bottom of the
@@ -175,7 +193,7 @@ The installer does five things:
 3. Builds `Makadok.app` from source and signs it with that certificate.
 4. Installs the app to `~/Applications` and adds a LaunchAgent that starts it at login and restarts it after a
    crash.
-5. Links `makadok-update` and `makadok-uninstall` into `~/.local/bin`.
+5. Links `makadok`, `makadok-update`, and `makadok-uninstall` into `~/.local/bin`.
 
 The app is built on your Mac, so Gatekeeper never quarantines it and it needs no Apple notarization.
 
@@ -210,7 +228,7 @@ makadok-uninstall
 ```
 
 `makadok-uninstall` stops the app, puts your Dock settings back, and removes the app, the LaunchAgent, the
-source checkout, and the two commands. Your favorite apps stay in `~/.config/makadok/pinned`.
+source checkout, and the three commands. Your favorite apps stay in `~/.config/makadok/pinned`.
 
 ## Configuration
 
@@ -220,7 +238,7 @@ settings window.
 
 ## Troubleshooting
 
-**The Dock shows up.** Run `~/Applications/Makadok.app/Contents/MacOS/Makadok --list`. Its `dock:` line
+**The Dock shows up.** Run `makadok list`. Its `dock:` line
 shows the Dock settings. The log is in `~/Library/Logs/Makadok.log`.
 
 **Clicks do nothing.** The permission is missing. Choose **Grant Accessibility…** in the menu bar menu. If
@@ -234,11 +252,12 @@ launchctl kickstart -k gui/$(id -u)/io.github.grzegorzbartman.makadok
 **My Dock settings are wrong after I removed makadok by hand.** Put them back:
 
 ```bash
-~/Applications/Makadok.app/Contents/MacOS/Makadok --restore
+makadok restore
 ```
 
-**⌥ and a number does nothing for a new desktop.** Turn on its **Switch to Desktop N** shortcut. See
-[Turn on the desktop shortcuts](#turn-on-the-desktop-shortcuts).
+**⌥ and a number does nothing for a new desktop.** makadok turns the shortcut on within a second of the new
+desktop. Check `~/Library/Logs/Makadok.log` for "turned on Switch to Desktop shortcuts". Desktops 11 to 16 have
+no shortcut.
 
 **The bar shows only one desktop.** AeroSpace keeps every window on one macOS Space. Quit AeroSpace to use
 makadok.

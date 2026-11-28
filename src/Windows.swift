@@ -43,6 +43,34 @@ enum Windows {
         return true
     }
 
+    // macOS adds the "Switch to Desktop N" shortcut of a new desktop turned off, or leaves it out. makadok turns
+    // on the missing ones as Ctrl+N, the keys macOS gives desktops 1 to 4. It keeps any key the user chose.
+    static func turnOnDesktopShortcuts(upTo count: Int) {
+        let domain = "com.apple.symbolichotkeys" as CFString
+        let name = "AppleSymbolicHotKeys" as CFString
+        CFPreferencesAppSynchronize(domain)
+        var hotkeys = CFPreferencesCopyAppValue(name, domain) as? [String: Any] ?? [:]
+        var turnedOn: [Int] = []
+        for number in 1...min(count, Config.desktopKeys.count) {
+            let id = 117 + number
+            let existing = hotkeys[String(id)] as? [String: Any]
+            guard existing?["enabled"] as? Bool != true else { continue }
+            let defaultValue: [String: Any] = ["parameters": [Config.noCharacter, Config.desktopKeys[number - 1], Config.controlFlag],
+                                               "type": "standard"]
+            let value = existing?["value"] as? [String: Any] ?? defaultValue
+            hotkeys[String(id)] = ["enabled": true, "value": value]
+            if let parameters = value["parameters"] as? [Int], parameters.count == 3 {
+                CGSSetSymbolicHotKeyValue(id, UInt16(parameters[0]), UInt16(parameters[1]), UInt32(parameters[2]))
+            }
+            CGSSetSymbolicHotKeyEnabled(id, true)
+            turnedOn.append(number)
+        }
+        guard !turnedOn.isEmpty else { return }
+        CFPreferencesSetAppValue(name, hotkeys as CFDictionary, domain)
+        CFPreferencesAppSynchronize(domain)
+        log("turned on Switch to Desktop shortcuts for desktops \(turnedOn.map(String.init).joined(separator: ", "))")
+    }
+
     private static func desktopShortcut(_ number: Int) -> (() -> Void)? {
         let domain = "com.apple.symbolichotkeys" as CFString
         CFPreferencesAppSynchronize(domain)

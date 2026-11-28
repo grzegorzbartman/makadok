@@ -3,8 +3,7 @@ import AppKit
 /// Tiles the current desktop of each display when the user turned tiling on for it. macOS gives no
 /// Accessibility element for a window on another Space, so a desktop is laid out when it becomes current.
 final class Tiler {
-    private var enabled = Set((try? String(contentsOf: Config.tilingFile, encoding: .utf8))?
-        .split(separator: "\n").map(String.init) ?? [])
+    private var enabled = Tiler.tiledDesktops()
     private var desktops: [String: TiledDesktop] = [:]
     private var laidOut: [String: Set<CGWindowID>] = [:]
     private var lastFocused: [String: CGWindowID] = [:]
@@ -13,6 +12,10 @@ final class Tiler {
     private var quietUntil = Date.distantPast
     private var pendingLayout: [DispatchWorkItem] = []
     private var pendingDrop: DispatchWorkItem?
+
+    static func tiledDesktops() -> Set<String> {
+        Set((try? String(contentsOf: Config.tilingFile, encoding: .utf8))?.split(separator: "\n").map(String.init) ?? [])
+    }
 
     func isTiled(_ space: Space) -> Bool { enabled.contains(space.uuid) }
 

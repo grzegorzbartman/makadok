@@ -108,4 +108,16 @@ desk.reconcile(with: [1, 3], existing: [1, 3], focused: 3)
 frames = desk.frames(aspect: 16 / 9, accordionStep: 0.03)
 expect(frames.values.allSatisfy { $0.width > 0.96 && $0.height == 1 }, "accordion windows overlap with a small offset")
 
+func parses(_ line: String, _ matches: (Command) -> Bool) -> Bool {
+    Command(arguments: line.split(separator: " ").map(String.init)).map(matches) ?? false
+}
+expect(parses("desktop 3") { if case .desktop(3) = $0 { true } else { false } }, "cli: desktop 3")
+expect(parses("desktop next") { if case .adjacentDesktop(1) = $0 { true } else { false } }, "cli: desktop next")
+expect(parses("frame left-half") { if case .frame(let action) = $0 { action.name == "Left Half" } else { false } }, "cli: frame by name")
+expect(parses("tile on") { if case .tiling(.on) = $0 { true } else { false } }, "cli: tile on")
+expect(parses("desktop back") { if case .lastDesktop = $0 { true } else { false } }, "cli: desktop back")
+expect(parses("tile swap left") { if case .tile(.swap(.left)) = $0 { true } else { false } }, "cli: tile swap left")
+expect(Command(arguments: ["tile", "sideways"]) == nil && Command(arguments: ["desktop", "x"]) == nil, "cli: unknown commands fail")
+expect(Command(arguments: ["tile", "on", "off"]) == nil && Command(arguments: ["desktop", "3", "4"]) == nil, "cli: extra words fail")
+
 exit(failures == 0 ? 0 : 1)

@@ -27,4 +27,4 @@ jobs:
       - name: Tests
         run: scripts/test.sh
       - name: Smoke test
-        run: build/Makadok.app/Contents/MacOS/Makadok --list
+        run: build/Makadok.app/Contents/MacOS/Makadok list

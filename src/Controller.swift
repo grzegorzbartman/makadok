@@ -12,8 +12,13 @@ enum TileCommand {
     case focus(Direction), swap(Direction), layout(TileLayout), toggleFloat, toggleFloatAll, zoom, resize(CGFloat), balance
 }
 
+enum Switch {
+    case on, off, toggle
+}
+
 enum Command {
-    case desktop(Int), moveToDesktop(Int), previousDesktop, frame(FrameAction), toggleTiling, tile(TileCommand)
+    case desktop(Int), adjacentDesktop(Int), lastDesktop, moveToDesktop(Int), moveToAdjacentDesktop(Int)
+    case frame(FrameAction), tiling(Switch), tile(TileCommand)
 }
 
 final class Controller {
@@ -24,7 +29,8 @@ final class Controller {
     private let tiler = Tiler()
     private var bindings: [(KeyCombo, Command)] = []
     private var takenKeys: [KeyCombo] = []
-    private var previousDesktop: Int?
+    private var lastDesktop: Int?
+    private var desktopCount = 0
     private var focusAfterSpaceChange: (window: SpaceWindow, then: () -> Void, timeout: DispatchWorkItem)?
 
     private var spaces: [Space] { displays.flatMap(\.spaces) }
@@ -51,7 +57,7 @@ final class Controller {
             for display in displays {
                 guard let old = before.first(where: { $0.uuid == display.uuid }), old.current != display.current,
                       let desktop = old.currentSpace?.desktop else { continue }
-                previousDesktop = desktop
+                lastDesktop = desktop
             }
             registerKeys()
         }
@@ -60,6 +66,12 @@ final class Controller {
         // No notification covers a window that opens, closes, or moves to another Space.
         Timer.scheduledTimer(withTimeInterval: Config.refreshInterval, repeats: true) { [unowned self] _ in refresh() }
         Timer.scheduledTimer(withTimeInterval: Config.statsInterval, repeats: true) { [unowned self] _ in showStats() }
+        DistributedNotificationCenter.default().addObserver(forName: Config.commandNotification, object: nil, queue: .main) { [unowned self] note in
+            guard let arguments = note.userInfo?["arguments"] as? [String], let command = Command(arguments: arguments) else { return }
+            guard isEnabled else { return log("command ignored, makadok is disabled: \(arguments.joined(separator: " "))") }
+            log("command: \(arguments.joined(separator: " "))")
+            run(command)
+        }
         Hotkeys.install { [unowned self] index in
             guard bindings.indices.contains(index) else { return }
             run(bindings[index].1)
@@ -131,7 +143,7 @@ final class Controller {
         menu.addItem(.separator())
         let space = currentSpace()
         let layout = space.flatMap(tiler.layout)
-        let tile = ClosureItem("Tile This Desktop") { [unowned self] in run(.toggleTiling) }
+        let tile = ClosureItem("Tile This Desktop") { [unowned self] in run(.tiling(.toggle)) }
         tile.state = layout == nil ? .off : .on
         tile.isEnabled = space?.desktop != nil
         menu.addItem(tile)
@@ -182,8 +194,14 @@ final class Controller {
         case .desktop(let number):
             guard let space = spaces.first(where: { $0.desktop == number }) else { return NSSound.beep() }
             switchTo(space)
-        case .previousDesktop:
-            guard let previousDesktop, let space = spaces.first(where: { $0.desktop == previousDesktop }) else { return NSSound.beep() }
+        case .adjacentDesktop(let step):
+            guard let space = adjacentDesktop(step) else { return NSSound.beep() }
+            switchTo(space)
+        case .moveToAdjacentDesktop(let step):
+            guard let window = WindowFrame.focusedWindow()?.window, let desktop = adjacentDesktop(step)?.desktop else { return NSSound.beep() }
+            move(window, to: desktop, returnTo: currentSpace()?.desktop)
+        case .lastDesktop:
+            guard let lastDesktop, let space = spaces.first(where: { $0.desktop == lastDesktop }) else { return NSSound.beep() }
             switchTo(space)
         case .moveToDesktop(let number):
             guard let window = WindowFrame.focusedWindow()?.window else { return NSSound.beep() }
@@ -195,9 +213,15 @@ final class Controller {
             WindowFrame.withEnhancedUserInterfaceOff([window.pid]) {
                 WindowFrame.set(element, to: WindowFrame.frame(action.frame, in: area, gap: Config.windowGap))
             }
-        case .toggleTiling:
-            guard let space = currentSpace(), space.desktop != nil else { return NSSound.beep() }
-            tiler.toggle(space)
+        case .tiling(let change):
+            let space = currentSpace()
+            guard let space, let desktop = space.desktop else {
+                log("tiling: no desktop to tile, the current Space is \(space == nil ? "unknown" : "fullscreen")")
+                return NSSound.beep()
+            }
+            let wanted = change == .on || (change == .toggle && !tiler.isTiled(space))
+            if wanted != tiler.isTiled(space) { tiler.toggle(space) }
+            log("tiling \(wanted ? "on" : "off") for desktop \(desktop)")
             refresh()
             registerKeys()
         case .tile(let tileCommand):
@@ -212,6 +236,14 @@ final class Controller {
             NSSound.beep()
             log("cannot move the window: it has no zoom button, or Switch to Desktop \(desktop) is off")
         }
+    }
+
+    /// The nearest desktop in `step`'s direction on the display of the current Space, skipping fullscreen Spaces.
+    private func adjacentDesktop(_ step: Int) -> Space? {
+        guard let current = currentSpace(), let display = displays.first(where: { $0.current == current.id }),
+              let index = display.spaces.firstIndex(of: current) else { return nil }
+        let ahead = step > 0 ? Array(display.spaces[(index + 1)...]) : display.spaces[..<index].reversed()
+        return ahead.first { $0.desktop != nil }
     }
 
     /// The current Space of the display that holds the focused window, or else the pointer.
@@ -235,8 +267,12 @@ final class Controller {
             [(KeyCombo(key: key, modifiers: optionKey), Command.desktop(index + 1)),
              (KeyCombo(key: key, modifiers: optionKey | shiftKey), Command.moveToDesktop(index + 1))]
         }
-        list.append((Config.previousDesktopKey, .previousDesktop))
-        list.append((Config.toggleTilingKey, .toggleTiling))
+        list.append((Config.backDesktopKey, .lastDesktop))
+        list.append((Config.toggleTilingKey, .tiling(.toggle)))
+        list.append((Config.nextDesktopKey, .adjacentDesktop(1)))
+        list.append((Config.previousDesktopKey, .adjacentDesktop(-1)))
+        list.append((Config.moveToNextDesktopKey, .moveToAdjacentDesktop(1)))
+        list.append((Config.moveToPreviousDesktopKey, .moveToAdjacentDesktop(-1)))
         if let space = currentSpace(), tiler.isTiled(space) { list += Config.tilingKeys }
         for action in Config.frameActions where !list.contains(where: { $0.0 == action.combo }) {
             list.append((action.combo, .frame(action)))
@@ -271,6 +307,11 @@ final class Controller {
     private func refresh() {
         guard isEnabled else { return }
         displays = Spaces.snapshot()
+        let count = spaces.compactMap(\.desktop).count
+        if count != desktopCount {
+            desktopCount = count
+            Windows.turnOnDesktopShortcuts(upTo: count)
+        }
         tiler.update(displays)
         let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let badges = Apps.badges()

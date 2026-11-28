@@ -4,7 +4,7 @@ enum TileLayout {
     case dwindle, accordion
 }
 
-enum Direction {
+enum Direction: String {
     case left, right, up, down
 }
 

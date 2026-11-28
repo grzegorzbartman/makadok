@@ -44,6 +44,9 @@ enum Config {
     static let desktopKeys = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                               kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9, kVK_ANSI_0]
     static let controlOption = controlKey | optionKey
+    // The values macOS stores for its own Ctrl+1 shortcut: no character, then the event flag of Control.
+    static let noCharacter = 65535
+    static let controlFlag = 262144
 
     static let frameActions = [
         FrameAction(name: "Fill Screen", frame: unit(0, 0, 1, 1), combo: KeyCombo(key: kVK_Return, modifiers: controlOption)),
@@ -81,12 +84,20 @@ enum Config {
         (KeyCombo(key: kVK_ANSI_F, modifiers: optionKey), .tile(.toggleFloat)),
         (KeyCombo(key: kVK_ANSI_F, modifiers: optionKey | shiftKey), .tile(.toggleFloatAll)),
         (KeyCombo(key: kVK_ANSI_M, modifiers: optionKey), .tile(.zoom)),
-        (KeyCombo(key: kVK_ANSI_Minus, modifiers: optionKey), .tile(.resize(-50))),
-        (KeyCombo(key: kVK_ANSI_Equal, modifiers: optionKey), .tile(.resize(50))),
+        (KeyCombo(key: kVK_ANSI_Minus, modifiers: optionKey), .tile(.resize(-resizeStep))),
+        (KeyCombo(key: kVK_ANSI_Equal, modifiers: optionKey), .tile(.resize(resizeStep))),
         (KeyCombo(key: kVK_ANSI_B, modifiers: optionKey), .tile(.balance)),
     ]
     static let toggleTilingKey = KeyCombo(key: kVK_ANSI_T, modifiers: optionKey | shiftKey)
-    static let previousDesktopKey = KeyCombo(key: kVK_ANSI_Grave, modifiers: optionKey)
+    static let backDesktopKey = KeyCombo(key: kVK_ANSI_Grave, modifiers: optionKey)
+    static let nextDesktopKey = KeyCombo(key: kVK_RightArrow, modifiers: optionKey)
+    static let previousDesktopKey = KeyCombo(key: kVK_LeftArrow, modifiers: optionKey)
+    static let moveToNextDesktopKey = KeyCombo(key: kVK_RightArrow, modifiers: cmdKey | optionKey)
+    static let moveToPreviousDesktopKey = KeyCombo(key: kVK_LeftArrow, modifiers: cmdKey | optionKey)
+    static let resizeStep: CGFloat = 50
+    // Bundle.main is not the app when the binary runs through the ~/.local/bin/makadok link.
+    static let bundleID = "io.github.grzegorzbartman.makadok"
+    static let commandNotification = Notification.Name(bundleID + ".command")
     static let windowGap: CGFloat = 6
     static let accordionPadding: CGFloat = 30
     static let minSplitRatio: CGFloat = 0.1

@@ -16,13 +16,22 @@ func printList() {
     let start = Date()
     let displays = Spaces.snapshot()
     let readTime = Int(Date().timeIntervalSince(start) * 1000)
+    let tiled = Tiler.tiledDesktops()
+    let bounds = Dictionary((CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? [])
+        .compactMap { info -> (CGWindowID, CGRect)? in
+            guard let id = info[kCGWindowNumber as String] as? CGWindowID, let dict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: dict) else { return nil }
+            return (id, rect)
+        }, uniquingKeysWith: { first, _ in first })
     for display in displays {
         print("display \(display.uuid)")
         for space in display.spaces {
             let label = space.desktop.map { "Desktop \($0)" } ?? "Full Screen"
-            print("  \(label)\(space.id == display.current ? " (current)" : "") id=\(space.id)")
+            let flags = [space.id == display.current ? "current" : nil, tiled.contains(space.uuid) ? "tiled" : nil].compactMap { $0 }
+            print("  \(label)\(flags.isEmpty ? "" : " (\(flags.joined(separator: ", ")))") id=\(space.id)")
             for window in space.windowsByApp {
-                print("    \(Apps.name(window.pid)) #\(window.id) \(Windows.title(window) ?? "")")
+                let frame = bounds[window.id].map { "x=\(Int($0.minX)) y=\(Int($0.minY)) w=\(Int($0.width)) h=\(Int($0.height))" } ?? ""
+                print("    \(Apps.name(window.pid)) #\(window.id) \(frame) \(Windows.title(window) ?? "")")
             }
         }
     }
@@ -38,15 +47,27 @@ func printList() {
 // Set on the system-wide element, the timeout applies to every AX call, including calls to hung apps.
 AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), Config.axTimeout)
 
-let args = CommandLine.arguments
-if args.contains("--restore") {
+let arguments = Array(CommandLine.arguments.dropFirst())
+switch arguments.first {
+case nil:
+    // Through the ~/.local/bin link, a bare `makadok` would start a second copy with its own bars.
+    if Bundle.main.bundleIdentifier != Config.bundleID
+        || !NSRunningApplication.runningApplications(withBundleIdentifier: Config.bundleID).isEmpty {
+        print(CLI.usage)
+        exit(2)
+    }
+case "list", "--list":
+    printList()
+    exit(0)
+case "restore", "--restore":
     DockControl.restore()
     print("Dock settings restored: \(DockControl.status)")
     exit(0)
-}
-if args.contains("--list") {
-    printList()
+case "help", "-h", "--help":
+    print(CLI.usage)
     exit(0)
+default:
+    exit(CLI.send(arguments))
 }
 
 let app = NSApplication.shared
