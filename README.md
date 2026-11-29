@@ -18,7 +18,7 @@ storage use.
   desktops where you turn it on.
 - **One permission.** makadok needs only **Device Control and Data Access**, which was called Accessibility
   before macOS 27. It needs no screen recording, so it shows app icons, not window thumbnails.
-- **Small enough to read.** makadok is about 2200 lines of Swift with no dependencies and no Xcode project.
+- **Small enough to read.** makadok is about 2500 lines of Swift with no dependencies and no Xcode project.
   The installer builds it from source on your Mac.
 
 ## Usage

@@ -32,7 +32,7 @@ Spaces, needs no window manager, stays small, and asks for one permission.
 10. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makadok`). macOS keys the permission to
     it.
 11. **Keep tunable values in `src/Config.swift`.**
-12. **Keep the Swift code to about 2500 lines.** `wc -l src/*.swift` counts them. It is about 2500 today.
+12. **Keep the Swift code to about 3000 lines.** `wc -l src/*.swift` counts them. It is about 2500 today.
 13. **Keep the bar for Spaces.** Favorite apps live in the Favorites button menu. Only the favorites that the
     user keeps on the bar show as icons, right after the star.
 14. **Look like macOS.** Use neutral, translucent label colors for state. The current Space has a light
