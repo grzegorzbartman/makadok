@@ -9,6 +9,7 @@ enum CLI {
       desktop <n>                  switch to desktop n
       desktop next | previous      switch to the next or previous desktop
       desktop back                 switch to the desktop you came from
+      desktop new                  add a desktop through Mission Control and switch to it
       move-to-desktop <n>          move the focused window to desktop n
       move-to-desktop next | previous
       frame <name>                 Move & Zoom the focused window, for example: frame left-half
@@ -52,6 +53,7 @@ extension Command {
         case ("desktop", "next"): (command, length) = (.adjacentDesktop(1), 2)
         case ("desktop", "previous"): (command, length) = (.adjacentDesktop(-1), 2)
         case ("desktop", "back"): (command, length) = (.lastDesktop, 2)
+        case ("desktop", "new"): (command, length) = (.newDesktop, 2)
         case ("desktop", _): (command, length) = (Int(second).map(Command.desktop), 2)
         case ("move-to-desktop", "next"): (command, length) = (.moveToAdjacentDesktop(1), 2)
         case ("move-to-desktop", "previous"): (command, length) = (.moveToAdjacentDesktop(-1), 2)

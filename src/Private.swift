@@ -95,3 +95,8 @@ func CGSSetSymbolicHotKeyValue(_ hotKey: Int, _ character: UInt16, _ keyCode: UI
 // AltTab turns the system ⌘⇥ off and on with the same call.
 @_silgen_name("CGSSetSymbolicHotKeyEnabled") @discardableResult
 func CGSSetSymbolicHotKeyEnabled(_ hotKey: Int, _ isEnabled: Bool) -> CGError
+
+// The Dock opens Mission Control on this notification, the way the Mission Control key does. Hammerspoon and
+// yabai send the same one.
+@_silgen_name("CoreDockSendNotification")
+func CoreDockSendNotification(_ notification: CFString, _ flags: Int32)

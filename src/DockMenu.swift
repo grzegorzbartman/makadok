@@ -8,17 +8,17 @@ enum DockMenuEntry {
 // The hidden Dock still builds each app's Dock menu, with the app's own items such as New Private Window. The
 // Dock builds it only on screen, so reading it shows the menu for a moment.
 enum DockMenu {
-    private static var cache: [pid_t: [DockMenuEntry]] = [:]
+    private static var cache: [pid_t: (windows: [CGWindowID], entries: [DockMenuEntry])] = [:]
 
-    static func entries(of pid: pid_t, _ completion: @escaping ([DockMenuEntry]) -> Void) {
-        if let cached = cache[pid] { return completion(cached) }
+    static func entries(of pid: pid_t, windows: [CGWindowID], _ completion: @escaping ([DockMenuEntry]) -> Void) {
+        if let cached = cache[pid], cached.windows == windows { return completion(cached.entries) }
         guard let item = dockItem(of: pid) else { return completion([]) }
         AXUIElementPerformAction(item, kAXShowMenuAction as CFString)
         DispatchQueue.main.asyncAfter(deadline: .now() + Config.dockMenuDelay) {
             guard let menu = axChildren(item).first else { return completion([]) }
+            let entries = read(axChildren(menu))
             AXUIElementPerformAction(menu, kAXCancelAction as CFString)
-            let entries = withoutWindows(read(axChildren(menu)), of: pid)
-            if !entries.isEmpty { cache[pid] = entries }
+            if !entries.isEmpty { cache[pid] = (windows, entries) }
             completion(entries)
         }
     }
@@ -47,17 +47,6 @@ enum DockMenu {
     }
 
     static func forget(_ pid: pid_t) { cache[pid] = nil }
-
-    // The Dock lists the app's windows first and checks the active one. Window titles alone miss windows on other
-    // desktops, which Accessibility cannot reach.
-    private static func withoutWindows(_ entries: [DockMenuEntry], of pid: pid_t) -> [DockMenuEntry] {
-        let firstSeparator = entries.firstIndex { if case .separator = $0 { true } else { false } } ?? entries.count
-        let leadsWithWindows = entries[..<firstSeparator].contains { if case .item(_, _, _, true, _, _) = $0 { true } else { false } }
-        let titles = Set(Windows.axWindows(pid).values.compactMap { axString($0, kAXTitleAttribute) })
-        return (leadsWithWindows ? Array(entries[firstSeparator...]) : entries).filter { entry in
-            if case .item(let title, _, _, _, _, _) = entry { !titles.contains(title) } else { true }
-        }
-    }
 
     private static func read(_ elements: [AXUIElement]) -> [DockMenuEntry] {
         elements.enumerated().map { index, element in

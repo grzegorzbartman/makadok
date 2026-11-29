@@ -17,7 +17,7 @@ enum Switch {
 }
 
 enum Command {
-    case desktop(Int), adjacentDesktop(Int), lastDesktop, moveToDesktop(Int), moveToAdjacentDesktop(Int)
+    case desktop(Int), adjacentDesktop(Int), lastDesktop, newDesktop, moveToDesktop(Int), moveToAdjacentDesktop(Int)
     case frame(FrameAction), tiling(Switch), tile(TileCommand)
 }
 
@@ -33,6 +33,7 @@ final class Controller {
     private var lastDesktop: Int?
     private var desktopCount = 0
     private var menuRequest = 0
+    private var addingDesktop: (before: Set<CGSSpaceID>, deadline: Date)?
     private var focusAfterSpaceChange: (window: SpaceWindow, then: () -> Void, timeout: DispatchWorkItem)?
 
     private var spaces: [Space] { displays.flatMap(\.spaces) }
@@ -230,8 +231,9 @@ final class Controller {
     private func showAppMenu(pid: pid_t?, url: URL?, header: [NSMenuItem], from view: NSView) {
         menuRequest += 1
         let request = menuRequest
+        guard let clickPoint = menuLocation(above: view) else { return }
         let show = { [unowned self] (entries: [DockMenuEntry]) in
-            guard request == menuRequest, view.window != nil else { return }
+            guard request == menuRequest, !bars.isEmpty else { return }
             let dockItems = pid.map { dockMenuItems(entries, path: [], pid: $0) } ?? []
             let quit = pid.flatMap { pid in
                 dockItems.isEmpty ? ClosureItem("Quit \(Apps.name(pid))") { NSRunningApplication(processIdentifier: pid)?.terminate() } : nil
@@ -244,9 +246,10 @@ final class Controller {
                 if !menu.items.isEmpty && menu.items.last?.isSeparatorItem == false { menu.addItem(.separator()) }
                 section.forEach(menu.addItem)
             }
-            popUp(menu, from: view)
+            popUp(menu, at: clickPoint)
         }
-        if let pid { DockMenu.entries(of: pid, show) } else { show([]) }
+        guard let pid else { return show([]) }
+        DockMenu.entries(of: pid, windows: spaces.flatMap(\.windows).filter { $0.pid == pid }.map(\.id).sorted(), show)
     }
 
     private func dockMenuItems(_ entries: [DockMenuEntry], path: [(title: String, index: Int)], pid: pid_t) -> [NSMenuItem] {
@@ -290,6 +293,8 @@ final class Controller {
         case .moveToAdjacentDesktop(let step):
             guard let window = WindowFrame.focusedWindow()?.window, let desktop = adjacentDesktop(step)?.desktop else { return NSSound.beep() }
             move(window, to: desktop, returnTo: currentSpace()?.desktop)
+        case .newDesktop:
+            addDesktop()
         case .lastDesktop:
             guard let lastDesktop, let space = spaces.first(where: { $0.desktop == lastDesktop }) else { return NSSound.beep() }
             switchTo(space)
@@ -318,6 +323,34 @@ final class Controller {
             guard let space = currentSpace() else { return }
             tiler.perform(tileCommand, in: space)
         }
+    }
+
+    func addDesktop(on screen: NSScreen? = nil) {
+        guard addingDesktop == nil else { return }
+        refresh()
+        addingDesktop = (Set(spaces.map(\.id)), Date().addingTimeInterval(Config.newDesktopWait))
+        MissionControl.addDesktop(on: screen ?? NSScreen.main ?? NSScreen.screens[0]) { [unowned self] pressed in
+            guard pressed else {
+                addingDesktop = nil
+                log("cannot add a desktop: Mission Control's Add Desktop button was not found")
+                return NSSound.beep()
+            }
+            waitForDesktop()
+        }
+    }
+
+    private func waitForDesktop() {
+        guard let adding = addingDesktop else { return }
+        refresh()
+        if let space = Spaces.newDesktop(in: displays, notIn: adding.before) {
+            addingDesktop = nil
+            return switchTo(space)
+        }
+        guard Date() < adding.deadline else {
+            addingDesktop = nil
+            return log("added a desktop, but macOS did not list it within \(Int(Config.newDesktopWait)) s")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Config.newDesktopPollInterval) { [unowned self] in waitForDesktop() }
     }
 
     private func move(_ window: SpaceWindow, to desktop: Int, returnTo userDesktop: Int?) {
@@ -419,8 +452,17 @@ final class Controller {
     }
 
     private func popUp(_ menu: NSMenu, from view: NSView) {
+        guard let point = menuLocation(above: view) else { return }
+        popUp(menu, at: point)
+    }
+
+    private func popUp(_ menu: NSMenu, at location: NSPoint) {
         menuRequest += 1
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), in: view)
+        menu.popUp(positioning: nil, at: location, in: nil)
+    }
+
+    private func menuLocation(above view: NSView) -> NSPoint? {
+        view.window?.convertPoint(toScreen: view.convert(NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), to: nil))
     }
 
     private func frameIcon(_ frame: CGRect) -> NSImage {

@@ -103,6 +103,14 @@ enum Config {
     static let minSplitRatio: CGFloat = 0.1
     static let layoutDelay: TimeInterval = 0.04
     static let dockMenuDelay: TimeInterval = 0.2
+    static let missionControlAttempts = 20
+    static let missionControlPollInterval: TimeInterval = 0.1
+    static let missionControlCloseDelay: TimeInterval = 0.3
+    static let missionControlSearchDepth = 5
+    static let newDesktopWait: TimeInterval = 2
+    static let newDesktopPollInterval: TimeInterval = 0.1
+    static let newDesktopSymbol = "plus"
+    static let newDesktopSymbolSize: CGFloat = 13
     static let layoutRetryDelay: TimeInterval = 0.3
     static let edgeTolerance: CGFloat = 2
     static let ownChangeQuietTime: TimeInterval = 0.4

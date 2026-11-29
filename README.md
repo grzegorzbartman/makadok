@@ -30,7 +30,8 @@ The bar has six parts, from left to right:
    on any Space. Favorites that you keep on the bar show as icons right after the star instead. A dot means
    that an app is running. On the first start, makadok copies the pinned apps from your Dock into the
    favorites.
-3. **Spaces.** One group per desktop, numbered like Mission Control numbers them, with one icon per window.
+3. **Spaces.** One group per desktop, numbered like Mission Control numbers them, with one icon per window,
+   and a **+** button after the last desktop that adds a desktop.
    Two Safari windows show two Safari icons. Hover over an icon to see the app name and window title. The
    current desktop has a light gray background. An empty desktop shows only its number. A fullscreen app gets
    a group without a number.
@@ -45,6 +46,7 @@ The bar has six parts, from left to right:
 |---|---|
 | Click a window icon in a Space | Switch to that Space and focus that window |
 | Click a Space number | Switch to that Space |
+| Click **+** after the last desktop | Add a desktop and switch to it |
 | Press ⌥1 to ⌥9, or ⌥0 for desktop 10 | Switch to that desktop |
 | Press ⌥⇧1 to ⌥⇧9, or ⌥⇧0 | Move the focused window to that desktop |
 | Press ⌥← or ⌥→ | Switch to the previous or next desktop, wrapping around at the ends |
@@ -57,10 +59,14 @@ The bar has six parts, from left to right:
 App icons show the same badges as the Dock, such as the unread count in Mail. A red dot on the Favorites button
 means that an app in its menu has a badge.
 
+**+** adds a desktop the way you would: makadok opens Mission Control, clicks its Add Desktop button, and
+closes it again, which takes about a second. It then turns on the new desktop's shortcut and switches to it.
+Shortcuts exist for desktops 1 to 10 only, so makadok cannot switch to an empty desktop 11 or later.
+
 The right-click menu includes the app's own Dock menu, such as **New Private Window** in Safari, and
 **Options**, **Hide**, and **Quit**. Hold ⌥ for **Force Quit**. makadok reads the Dock menu from the hidden Dock,
 which shows the menu for a moment. The first right-click on an app makes the menu flash at the bottom of the
-screen. Later right-clicks use the saved menu.
+screen. Later right-clicks use the saved menu until the app opens or closes a window.
 
 **Move to Desktop N** in the right-click menu moves the window to that desktop, and you stay on your desktop.
 macOS has no API that moves another app's window to a Space without SIP disabled. makadok holds the window by
@@ -157,7 +163,7 @@ focused window, so scripts and other tools can drive makadok:
 
 ```bash
 makadok list               # desktops, windows with frames, tiled desktops
-makadok desktop 3          # also: desktop next, desktop previous, desktop back
+makadok desktop 3          # also: desktop next, desktop previous, desktop back, desktop new
 makadok move-to-desktop 2  # also: move-to-desktop next, move-to-desktop previous
 makadok frame left-half    # any Move & Zoom action, named in lowercase with dashes
 makadok tile on            # also: off, toggle

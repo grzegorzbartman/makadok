@@ -57,6 +57,7 @@ Spaces, needs no window manager, stays small, and asks for one permission.
 | `src/Spaces.swift` | Model: `Display` → `Space` → `SpaceWindow`, read from the window server |
 | `src/Apps.swift` | Favorites and sticky files, Dock import, launcher list, badges from the Dock's Accessibility tree |
 | `src/DockMenu.swift` | Read, cache, and press an app's Dock menu through the hidden Dock |
+| `src/MissionControl.swift` | Add a desktop by pressing Mission Control's Add Desktop button |
 | `src/Windows.swift` | Focus a window, read titles, press **Switch to Desktop N**, move a window by dragging |
 | `src/DockControl.swift` | Save, change, and restore the Dock settings |
 | `src/Menu.swift` | Menu bar icon: version, update status, enable, permission, quit |
@@ -124,11 +125,17 @@ Verified on macOS 27.2.1. Do not "fix" them away.
   image matters, such as a Move & Zoom frame or an app icon.
 - **The hidden Dock still has each app's Dock menu, but builds it only on screen.** `DockMenu` opens it with
   `kAXShowMenuAction`, reads it, and cancels it after 0.2 s. The user sees it flash, so the entries are cached
-  per pid. Window entries carry the same `AXIdentifier` as commands, so they are filtered by window title.
+  per pid while the app keeps the same number of windows. The menu keeps the app's window list, like the Dock.
   Alternates such as Force Quit have the option bit in `kAXMenuItemCmdModifiersAttribute`. The window list at
   the top moves every index when a window opens or closes, so `DockMenu.press` matches titles, and uses the
   index only to tell equal titles apart. A closed
   submenu such as Options lists its entries.
+- **On macOS 27, Mission Control belongs to `com.apple.WindowManager`, not to the Dock.** Its elements exist
+  only while Mission Control is open, and its application element may list no children until then. The Add
+  Desktop button has the identifier `mc.spaces.add`. Each desktop button has an `AXRemoveDesktop` action.
+  `CoreDockSendNotification("com.apple.expose.awake")` opens and closes Mission Control. Opening the Mission
+  Control app from makadok did not.
+- **Read a Dock menu before cancelling it.** Cancelling first leaves the entries without titles.
 - **Two apps cannot own the same hot key.** `RegisterEventHotKey` fails for a combo that Moom holds. The
   Windows menu reports the count.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap

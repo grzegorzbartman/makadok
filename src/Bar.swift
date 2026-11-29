@@ -104,16 +104,19 @@ final class Bar {
             }
         }
         let spaces = model.display.spaces.map { spaceView($0, model) }
-        row.setViews([appsButton, favoritesButton] + sticky + [separator] + spaces, in: .leading)
+        let newDesktop = IconView(image: Bar.symbol(Config.newDesktopSymbol, size: Config.newDesktopSymbolSize, color: .secondaryLabelColor),
+                                  label: { "New Desktop" }) { [unowned self] _ in
+            controller.addDesktop(on: screen)
+        }
+        row.setViews([appsButton, favoritesButton] + sticky + [separator] + spaces + [newDesktop], in: .leading)
         row.setCustomSpacing(Config.groupSpacing, after: sticky.last ?? favoritesButton)
         row.setCustomSpacing(Config.groupSpacing, after: separator)
         spaces.forEach { row.setCustomSpacing(Config.spaceSpacing, after: $0) }
     }
 
-    private static func symbol(_ name: String) -> NSImage {
+    private static func symbol(_ name: String, size: CGFloat = Config.favoritesSymbolSize, color: NSColor = .labelColor) -> NSImage {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)!
-            .withSymbolConfiguration(.init(pointSize: Config.favoritesSymbolSize, weight: .medium)
-                .applying(.init(hierarchicalColor: .labelColor)))!
+            .withSymbolConfiguration(.init(pointSize: size, weight: .medium).applying(.init(hierarchicalColor: color)))!
     }
 
     private func spaceView(_ space: Space, _ model: BarModel) -> SpaceView {

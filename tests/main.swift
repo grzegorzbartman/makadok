@@ -31,6 +31,16 @@ let icons = displays[0].spaces[0].windowsByApp
 expect(icons.map(\.pid) == [200, 100, 100], "one icon per window, apps ordered by their oldest window")
 expect(icons.map(\.id) == [10, 20, 30], "an app's windows are ordered by when they opened")
 expect(displays[0].spaces[2].windowsByApp.isEmpty, "an empty Space has no icons")
+let renumbered = Spaces.displays([
+    ["Display Identifier": "A", "Current Space": ["ManagedSpaceID": NSNumber(value: 1)],
+     "Spaces": [["ManagedSpaceID": NSNumber(value: 1), "type": 0], ["ManagedSpaceID": NSNumber(value: 9), "type": 4],
+                ["ManagedSpaceID": NSNumber(value: 2), "type": 0], ["ManagedSpaceID": NSNumber(value: 7), "type": 0]]],
+    ["Display Identifier": "B", "Current Space": ["ManagedSpaceID": NSNumber(value: 5)],
+     "Spaces": [["ManagedSpaceID": NSNumber(value: 5), "type": 0]]],
+]) { _ in [] }
+expect(Spaces.newDesktop(in: renumbered, notIn: [1, 9, 2, 5])?.id == 7,
+       "the new desktop is found by ID, though the next display's desktop number grew")
+expect(Spaces.newDesktop(in: displays, notIn: Set(displays.flatMap(\.spaces).map(\.id))) == nil, "no new desktop, no match")
 let first = displays[0].spaces[0], fullscreen = displays[0].spaces[1], last = displays[0].spaces[2]
 expect(displays[0].desktop(from: first, step: 1) == last, "next skips a fullscreen Space")
 expect(displays[0].desktop(from: first, step: -1) == last, "previous from the first desktop wraps to the last")
@@ -122,6 +132,7 @@ expect(parses("desktop next") { if case .adjacentDesktop(1) = $0 { true } else {
 expect(parses("frame left-half") { if case .frame(let action) = $0 { action.name == "Left Half" } else { false } }, "cli: frame by name")
 expect(parses("tile on") { if case .tiling(.on) = $0 { true } else { false } }, "cli: tile on")
 expect(parses("desktop back") { if case .lastDesktop = $0 { true } else { false } }, "cli: desktop back")
+expect(parses("desktop new") { if case .newDesktop = $0 { true } else { false } }, "cli: desktop new")
 expect(parses("tile swap left") { if case .tile(.swap(.left)) = $0 { true } else { false } }, "cli: tile swap left")
 expect(Command(arguments: ["tile", "sideways"]) == nil && Command(arguments: ["desktop", "x"]) == nil, "cli: unknown commands fail")
 expect(Command(arguments: ["tile", "on", "off"]) == nil && Command(arguments: ["desktop", "3", "4"]) == nil, "cli: extra words fail")

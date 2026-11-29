@@ -40,6 +40,11 @@ extension Display {
 }
 
 enum Spaces {
+    /// The first desktop that is not among `before`. Numbers shift on other displays, so only IDs are compared.
+    static func newDesktop(in displays: [Display], notIn before: Set<CGSSpaceID>) -> Space? {
+        displays.flatMap(\.spaces).first { $0.desktop != nil && !before.contains($0.id) }
+    }
+
     static func snapshot() -> [Display] {
         let owners = windowOwners()
         let raw = CGSCopyManagedDisplaySpaces(cgsConnection) as? [[String: Any]] ?? []

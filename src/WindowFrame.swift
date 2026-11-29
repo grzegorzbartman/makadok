@@ -40,6 +40,11 @@ enum WindowFrame {
                       width: (maxX - minX) / inner.width, height: (maxY - minY) / inner.height)
     }
 
+    static func windowServerFrame(of screen: NSScreen) -> CGRect {
+        let frame = screen.frame
+        return CGRect(x: frame.minX, y: NSScreen.screens[0].frame.height - frame.maxY, width: frame.width, height: frame.height)
+    }
+
     static func screen(containing frame: CGRect) -> NSScreen {
         let mainHeight = NSScreen.screens[0].frame.height
         let cocoa = CGRect(x: frame.minX, y: mainHeight - frame.maxY, width: frame.width, height: frame.height)
