@@ -131,6 +131,12 @@ let menuCommands: [TileCommand] = [.layout(.dwindle), .layout(.accordion), .resi
 expect(menuCommands.allSatisfy { command in Config.tilingKeys.contains { if case .tile(command) = $0.1 { true } else { false } } },
        "every tiling item in the windows menu has a shortcut")
 
+let appA = URL(fileURLWithPath: "/Applications/Makadok Test A.app"), appB = URL(fileURLWithPath: "/Applications/Makadok Test B.app")
+let split = Apps.launchers(pinned: [appA, appB], sticky: [appB], displays: [])
+expect(split.sticky.map(\.url) == [appB] && split.favorites.map(\.url) == [appA],
+       "a favorite kept on the bar leaves the Favorites menu")
+expect(Apps.launchers(pinned: [appA], sticky: [appB], displays: []).sticky.isEmpty, "a sticky app that is not a favorite stays off the bar")
+
 Windows.turnOnDesktopShortcuts(upTo: 0)
 expect(true, "no desktops turns on no shortcuts and does not trap")
 

@@ -26,9 +26,10 @@ storage use.
 The bar has six parts, from left to right:
 
 1. **Apps button.** Opens the macOS Apps launcher with all your apps.
-2. **Favorites button.** Opens a menu with your favorite apps, then the running apps that have no window on
-   any Space. A dot beside an app means that it is running. On the first start, makadok copies the pinned
-   apps from your Dock into the favorites.
+2. **Favorites.** The star opens a menu with your favorite apps, then the running apps that have no window
+   on any Space. Favorites that you keep on the bar show as icons right after the star instead. A dot means
+   that an app is running. On the first start, makadok copies the pinned apps from your Dock into the
+   favorites.
 3. **Spaces.** One group per desktop, numbered like Mission Control numbers them, with one icon per window.
    Two Safari windows show two Safari icons. Hover over an icon to see the app name and window title. The
    current desktop has a light gray background. An empty desktop shows only its number. A fullscreen app gets
@@ -49,10 +50,17 @@ The bar has six parts, from left to right:
 | Press ⌥← or ⌥→ | Switch to the previous or next desktop, wrapping around at the ends |
 | Click an app in the Favorites menu | Open the app, or bring it to the front if it is running |
 | Hold ⌥ in the Favorites menu | Each app changes to **Remove from Favorites** or **Add to Favorites** |
-| Right-click a window icon | Move the window to another desktop, add the app to Favorites or remove it, or quit the app |
+| Hold ⇧ in the Favorites menu | Each app changes to **Keep on Bar** |
+| Right-click a window icon | Move the window to another desktop, use the app's own Dock menu, keep the app on the bar, or add it to Favorites |
+| Right-click an app kept on the bar | Use the app's own Dock menu, remove it from the bar, or remove it from Favorites |
 
 App icons show the same badges as the Dock, such as the unread count in Mail. A red dot on the Favorites button
 means that an app in its menu has a badge.
+
+The right-click menu includes the app's own Dock menu, such as **New Private Window** in Safari, and
+**Options**, **Hide**, and **Quit**. Hold ⌥ for **Force Quit**. makadok reads the Dock menu from the hidden Dock,
+which shows the menu for a moment. The first right-click on an app makes the menu flash at the bottom of the
+screen. Later right-clicks use the saved menu.
 
 **Move to Desktop N** in the right-click menu moves the window to that desktop, and you stay on your desktop.
 macOS has no API that moves another app's window to a Space without SIP disabled. makadok holds the window by
@@ -235,7 +243,8 @@ source checkout, and the three commands. Your favorite apps stay in `~/.config/m
 
 ## Configuration
 
-`~/.config/makadok/pinned` lists the favorite apps, one app path per line, in menu order. Edit it to reorder the
+`~/.config/makadok/pinned` lists the favorite apps, one app path per line, in menu order.
+`~/.config/makadok/sticky` lists the favorites kept on the bar, in bar order. Edit it to reorder the
 apps, then restart makadok. `~/.config/makadok/tiling` lists the tiled desktops by their macOS UUID. There is no
 settings window.
 

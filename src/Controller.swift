@@ -25,29 +25,39 @@ final class Controller {
     private(set) var isEnabled = !UserDefaults.standard.bool(forKey: "disabled")
     private var bars: [Bar] = []
     private var pinned = Apps.loadPinned()
+    private var sticky = Apps.loadList(Config.stickyFile) ?? []
     private var displays: [Display] = []
     private let tiler = Tiler()
     private var bindings: [(KeyCombo, Command)] = []
     private var takenKeys: [KeyCombo] = []
     private var lastDesktop: Int?
     private var desktopCount = 0
+    private var menuRequest = 0
     private var focusAfterSpaceChange: (window: SpaceWindow, then: () -> Void, timeout: DispatchWorkItem)?
 
     private var spaces: [Space] { displays.flatMap(\.spaces) }
 
     init() {
         let workspace = NSWorkspace.shared.notificationCenter
-        let names = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didHideApplicationNotification,
-                     NSWorkspace.didUnhideApplicationNotification]
-        for name in names {
-            workspace.addObserver(forName: name, object: nil, queue: .main) { [unowned self] _ in refresh() }
+        workspace.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [unowned self] _ in
+            refresh()
+        }
+        // Hide turns into Show in the Dock menu.
+        for name in [NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [unowned self] note in
+                if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication { DockMenu.forget(app.processIdentifier) }
+                refresh()
+            }
         }
         workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [unowned self] _ in
             refresh()
             registerKeys()
         }
         workspace.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [unowned self] note in
-            if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication { tiler.forget(app.processIdentifier) }
+            if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
+                tiler.forget(app.processIdentifier)
+                DockMenu.forget(app.processIdentifier)
+            }
             refresh()
         }
         workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [unowned self] _ in
@@ -120,7 +130,7 @@ final class Controller {
     }
 
     func showFavorites(from view: NSView) {
-        let launchers = Apps.launchers(pinned: pinned, displays: displays)
+        let launchers = Apps.launchers(pinned: pinned, sticky: sticky, displays: displays)
         let badges = Apps.badges()
         let menu = NSMenu()
         launchers.favorites.forEach { launcherItems($0, badge: badges[Apps.name($0.url)]).forEach(menu.addItem) }
@@ -193,27 +203,80 @@ final class Controller {
         return item
     }
 
-    func menu(for window: SpaceWindow, in space: Space, of display: Display) -> NSMenu {
-        let menu = NSMenu()
+    func showMenu(for window: SpaceWindow, in space: Space, of display: Display, from view: NSView) {
+        var header: [NSMenuItem] = []
         if let title = Windows.title(window) {
             let titleItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             titleItem.isEnabled = false
-            menu.addItem(titleItem)
-            menu.addItem(.separator())
+            header += [titleItem, .separator()]
         }
         if space.desktop != nil {
             let userDesktop = display.spaces.first { $0.id == display.current }?.desktop
-            let targets = display.spaces.compactMap(\.desktop).filter { $0 != space.desktop }
-            for desktop in targets {
-                menu.addItem(ClosureItem("Move to Desktop \(desktop)") { [unowned self] in
+            for desktop in display.spaces.compactMap(\.desktop) where desktop != space.desktop {
+                header.append(ClosureItem("Move to Desktop \(desktop)") { [unowned self] in
                     focus(window) { self.move(window, to: desktop, returnTo: userDesktop) }
                 })
             }
-            if !targets.isEmpty { menu.addItem(.separator()) }
         }
-        if let url = NSRunningApplication(processIdentifier: window.pid)?.bundleURL { menu.addItem(favoriteItem(url)) }
-        menu.addItem(ClosureItem("Quit \(Apps.name(window.pid))") { NSRunningApplication(processIdentifier: window.pid)?.terminate() })
-        return menu
+        let url = NSRunningApplication(processIdentifier: window.pid)?.bundleURL
+        showAppMenu(pid: window.pid, url: url, header: header, from: view)
+    }
+
+    func showMenu(for launcher: Launcher, from view: NSView) {
+        showAppMenu(pid: launcher.pid, url: launcher.url, header: [], from: view)
+    }
+
+    /// `header`, then the app's own Dock menu, then the bar and favorites items.
+    private func showAppMenu(pid: pid_t?, url: URL?, header: [NSMenuItem], from view: NSView) {
+        menuRequest += 1
+        let request = menuRequest
+        let show = { [unowned self] (entries: [DockMenuEntry]) in
+            guard request == menuRequest, view.window != nil else { return }
+            let dockItems = pid.map { dockMenuItems(entries, path: [], pid: $0) } ?? []
+            let quit = pid.flatMap { pid in
+                dockItems.isEmpty ? ClosureItem("Quit \(Apps.name(pid))") { NSRunningApplication(processIdentifier: pid)?.terminate() } : nil
+            }
+            let appItems = dockItems + (quit.map { [$0] } ?? [])
+            let barItems = url.map { [stickyItem($0), favoriteItem($0)] } ?? []
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            for section in [header, appItems, barItems] where !section.isEmpty {
+                if !menu.items.isEmpty && menu.items.last?.isSeparatorItem == false { menu.addItem(.separator()) }
+                section.forEach(menu.addItem)
+            }
+            popUp(menu, from: view)
+        }
+        if let pid { DockMenu.entries(of: pid, show) } else { show([]) }
+    }
+
+    private func dockMenuItems(_ entries: [DockMenuEntry], path: [(title: String, index: Int)], pid: pid_t) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
+        for entry in entries {
+            guard case .item(let title, let index, let isEnabled, let isChecked, let isAlternate, let children) = entry else {
+                if items.last?.isSeparatorItem == false { items.append(.separator()) }
+                continue
+            }
+            let step = path + [(title, index)]
+            let item: NSMenuItem
+            if children.isEmpty {
+                item = ClosureItem(title) { DockMenu.press(step, of: pid) }
+            } else {
+                item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                item.submenu = NSMenu()
+                item.submenu?.autoenablesItems = false
+                dockMenuItems(children, path: step, pid: pid).forEach { item.submenu?.addItem($0) }
+            }
+            item.isEnabled = isEnabled
+            item.state = isChecked ? .on : .off
+            if isAlternate, let primary = items.last, !primary.isSeparatorItem, !primary.isAlternate {
+                item.isAlternate = true
+                item.keyEquivalentModifierMask = .option
+            }
+            items.append(item)
+        }
+        while items.first?.isSeparatorItem == true { items.removeFirst() }
+        while items.last?.isSeparatorItem == true { items.removeLast() }
+        return items
     }
 
     private func run(_ command: Command) {
@@ -339,12 +402,13 @@ final class Controller {
         tiler.update(displays)
         let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let badges = Apps.badges()
-        let launchers = Apps.launchers(pinned: pinned, displays: displays)
+        let launchers = Apps.launchers(pinned: pinned, sticky: sticky, displays: displays)
         let launcherHasBadge = (launchers.favorites + launchers.running).contains { badges[Apps.name($0.url)] != nil }
         for bar in bars {
             guard let display = displays.first(where: { $0.uuid == bar.screen.uuid }) ?? displays.first else { continue }
             let isTiled = display.currentSpace.map(tiler.isTiled) ?? false
-            bar.show(BarModel(display: display, isTiled: isTiled, frontmost: frontmost, badges: badges, launcherHasBadge: launcherHasBadge))
+            bar.show(BarModel(display: display, isTiled: isTiled, sticky: launchers.sticky, frontmost: frontmost, badges: badges,
+                              launcherHasBadge: launcherHasBadge))
         }
     }
 
@@ -355,6 +419,7 @@ final class Controller {
     }
 
     private func popUp(_ menu: NSMenu, from view: NSView) {
+        menuRequest += 1
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + Config.menuOffset), in: view)
     }
 
@@ -406,21 +471,49 @@ final class Controller {
                 .withSymbolConfiguration(.init(pointSize: Config.runningDotSize, weight: .regular))
         }
         let favorite = favoriteItem(launcher.url, name: name)
-        favorite.image = open.image
-        favorite.preferredImageVisibility = .visible
-        favorite.isAlternate = true
         favorite.keyEquivalentModifierMask = .option
-        return [open, favorite]
+        let keep = stickyItem(launcher.url, name: name)
+        keep.keyEquivalentModifierMask = .shift
+        for alternate in [favorite, keep] {
+            alternate.image = open.image
+            alternate.preferredImageVisibility = .visible
+            alternate.isAlternate = true
+        }
+        return [open, favorite, keep]
     }
 
     private func favoriteItem(_ url: URL, name: String? = nil) -> ClosureItem {
         let index = pinned.firstIndex { Apps.isSameApp(url, $0) }
         let app = name.map { " \($0)" } ?? ""
         return ClosureItem(index == nil ? "Add\(app) to Favorites" : "Remove\(app) from Favorites") { [unowned self] in
-            if let index { pinned.remove(at: index) } else { pinned.append(url) }
-            Apps.savePinned(pinned)
-            refresh()
+            if index == nil {
+                pinned.append(url)
+            } else {
+                pinned.removeAll { Apps.isSameApp(url, $0) }
+                sticky.removeAll { Apps.isSameApp(url, $0) }
+            }
+            saveFavorites()
         }
+    }
+
+    private func stickyItem(_ url: URL, name: String? = nil) -> ClosureItem {
+        let isSticky = sticky.contains { Apps.isSameApp(url, $0) }
+        let app = name.map { " \($0)" } ?? ""
+        return ClosureItem(isSticky ? "Remove\(app) from Bar" : "Keep\(app) on Bar") { [unowned self] in
+            if isSticky {
+                sticky.removeAll { Apps.isSameApp(url, $0) }
+            } else {
+                if !pinned.contains(where: { Apps.isSameApp(url, $0) }) { pinned.append(url) }
+                sticky.append(pinned.first { Apps.isSameApp(url, $0) } ?? url)
+            }
+            saveFavorites()
+        }
+    }
+
+    private func saveFavorites() {
+        Apps.saveList(pinned, to: Config.pinnedFile)
+        Apps.saveList(sticky, to: Config.stickyFile)
+        refresh()
     }
 }
 

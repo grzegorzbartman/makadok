@@ -6,20 +6,22 @@ struct Launcher: Equatable {
 }
 
 enum Apps {
-    /// The favorites, then the running apps that are not favorites and have no window on any Space.
-    static func launchers(pinned: [URL], displays: [Display]) -> (favorites: [Launcher], running: [Launcher]) {
+    /// `running` holds the apps that are not favorites and have no window on any Space. A sticky app that is not a
+    /// favorite, from a hand-edited file, is left out.
+    static func launchers(pinned: [URL], sticky: [URL], displays: [Display])
+        -> (sticky: [Launcher], favorites: [Launcher], running: [Launcher]) {
         let me = getpid()
         let withWindows = Set(displays.flatMap(\.spaces).flatMap(\.windows).map(\.pid))
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != me }
-        let favorites = pinned.map { url in
-            Launcher(url: url, pid: apps.first { isSameApp($0.bundleURL, url) }?.processIdentifier)
-        }
+        let launcher = { (url: URL) in Launcher(url: url, pid: apps.first { isSameApp($0.bundleURL, url) }?.processIdentifier) }
+        let kept = sticky.filter { url in pinned.contains { isSameApp(url, $0) } }
+        let favorites = pinned.filter { url in !kept.contains { isSameApp(url, $0) } }.map(launcher)
         let running = apps.compactMap { app -> Launcher? in
             guard !withWindows.contains(app.processIdentifier), let url = app.bundleURL,
                   !pinned.contains(where: { isSameApp(url, $0) }) else { return nil }
             return Launcher(url: url, pid: app.processIdentifier)
         }
-        return (favorites, running)
+        return (kept.map(launcher), favorites, running)
     }
 
     // Safari runs from a Cryptex path while the Dock pins /Applications/Safari.app, so paths alone do not match.
@@ -28,6 +30,15 @@ enum Apps {
         if a.standardizedFileURL == b.standardizedFileURL { return true }
         guard let idA = Bundle(url: a)?.bundleIdentifier else { return false }
         return idA == Bundle(url: b)?.bundleIdentifier
+    }
+
+    private static var icons: [URL: NSImage] = [:]
+
+    static func icon(_ url: URL) -> NSImage {
+        if let icon = icons[url] { return icon }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        icons[url] = icon
+        return icon
     }
 
     static func name(_ url: URL) -> String {
@@ -39,17 +50,19 @@ enum Apps {
     }
 
     static func loadPinned() -> [URL] {
-        guard let text = try? String(contentsOf: Config.pinnedFile, encoding: .utf8) else {
-            let dockPinned = dockPinned()
-            savePinned(dockPinned)
-            return dockPinned
-        }
-        return text.split(separator: "\n").map { URL(fileURLWithPath: String($0)) }
+        if let pinned = loadList(Config.pinnedFile) { return pinned }
+        let dockPinned = dockPinned()
+        saveList(dockPinned, to: Config.pinnedFile)
+        return dockPinned
     }
 
-    static func savePinned(_ urls: [URL]) {
-        try? FileManager.default.createDirectory(at: Config.pinnedFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? urls.map(\.path).joined(separator: "\n").write(to: Config.pinnedFile, atomically: true, encoding: .utf8)
+    static func loadList(_ file: URL) -> [URL]? {
+        (try? String(contentsOf: file, encoding: .utf8))?.split(separator: "\n").map { URL(fileURLWithPath: String($0)) }
+    }
+
+    static func saveList(_ urls: [URL], to file: URL) {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? urls.map(\.path).joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
     }
 
     private static func dockPinned() -> [URL] {
@@ -62,16 +75,17 @@ enum Apps {
 
     // Badges come from the Dock's Accessibility tree, which lists them while the Dock is hidden.
     static func badges() -> [String: String] {
-        guard AXIsProcessTrusted(),
-              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
-        else { return [:] }
         var badges: [String: String] = [:]
-        for list in axChildren(AXUIElementCreateApplication(dock.processIdentifier)) {
-            for item in axChildren(list) {
-                if let title = axString(item, kAXTitleAttribute), let label = axString(item, "AXStatusLabel") { badges[title] = label }
-            }
+        for item in dockItems() {
+            if let title = axString(item, kAXTitleAttribute), let label = axString(item, "AXStatusLabel") { badges[title] = label }
         }
         return badges
+    }
+
+    static func dockItems() -> [AXUIElement] {
+        guard AXIsProcessTrusted(),
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return [] }
+        return axChildren(AXUIElementCreateApplication(dock.processIdentifier)).flatMap { axChildren($0) }
     }
 }
 

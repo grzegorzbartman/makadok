@@ -3,6 +3,7 @@ import AppKit
 struct BarModel: Equatable {
     let display: Display
     let isTiled: Bool
+    let sticky: [Launcher]
     let frontmost: pid_t?
     let badges: [String: String]
     let launcherHasBadge: Bool
@@ -94,9 +95,17 @@ final class Bar {
         let favoritesButton = IconView(image: favoritesImage, label: { "Favorites" }, badge: model.launcherHasBadge ? "" : nil) { [unowned controller] view in
             controller.showFavorites(from: view)
         }
+        let sticky = model.sticky.map { launcher in
+            let name = Apps.name(launcher.url)
+            return IconView(image: Apps.icon(launcher.url), label: { name }, dot: launcher.pid != nil,
+                            badge: model.badges[name],
+                            rightClick: { [unowned controller] view in controller.showMenu(for: launcher, from: view) }) { _ in
+                openApp(launcher.url)
+            }
+        }
         let spaces = model.display.spaces.map { spaceView($0, model) }
-        row.setViews([appsButton, favoritesButton, separator] + spaces, in: .leading)
-        row.setCustomSpacing(Config.groupSpacing, after: favoritesButton)
+        row.setViews([appsButton, favoritesButton] + sticky + [separator] + spaces, in: .leading)
+        row.setCustomSpacing(Config.groupSpacing, after: sticky.last ?? favoritesButton)
         row.setCustomSpacing(Config.groupSpacing, after: separator)
         spaces.forEach { row.setCustomSpacing(Config.spaceSpacing, after: $0) }
     }
@@ -117,7 +126,7 @@ final class Bar {
             return IconView(image: NSRunningApplication(processIdentifier: window.pid)?.icon ?? NSImage(),
                             label: { Windows.title(window).map { "\(name): \($0)" } ?? name },
                             dot: window == focused, badge: isFirstOfApp ? model.badges[name] : nil,
-                            menu: { [unowned controller] in controller.menu(for: window, in: space, of: model.display) }) { [unowned controller] _ in
+                            rightClick: { [unowned controller] view in controller.showMenu(for: window, in: space, of: model.display, from: view) }) { [unowned controller] _ in
                 controller.focus(window)
             }
         }
@@ -133,16 +142,16 @@ final class IconView: NSView {
     private let dot: Bool
     private let badge: String?
     private let onClick: (NSView) -> Void
-    private let contextMenu: (() -> NSMenu)?
+    private let rightClick: ((NSView) -> Void)?
     private var hovering = false { didSet { needsDisplay = true } }
 
     init(image: NSImage, label: @escaping () -> String, dot: Bool = false, badge: String? = nil,
-         menu: (() -> NSMenu)? = nil, onClick: @escaping (NSView) -> Void) {
+         rightClick: ((NSView) -> Void)? = nil, onClick: @escaping (NSView) -> Void) {
         self.image = image
         self.label = label
         self.dot = dot
         self.badge = badge
-        self.contextMenu = menu
+        self.rightClick = rightClick
         self.onClick = onClick
         super.init(frame: NSRect(x: 0, y: 0, width: Config.cellSize, height: Config.cellSize))
         widthAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
@@ -180,8 +189,7 @@ final class IconView: NSView {
 
     override func rightMouseDown(with event: NSEvent) {
         HoverLabel.hide()
-        guard let menu = contextMenu?() else { return }
-        NSMenu.popUpContextMenu(menu, with: event, for: self)
+        rightClick?(self)
     }
 
     override func draw(_ dirtyRect: NSRect) {

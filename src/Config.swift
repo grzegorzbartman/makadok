@@ -102,6 +102,7 @@ enum Config {
     static let accordionPadding: CGFloat = 30
     static let minSplitRatio: CGFloat = 0.1
     static let layoutDelay: TimeInterval = 0.04
+    static let dockMenuDelay: TimeInterval = 0.2
     static let layoutRetryDelay: TimeInterval = 0.3
     static let edgeTolerance: CGFloat = 2
     static let ownChangeQuietTime: TimeInterval = 0.4
@@ -135,6 +136,7 @@ enum Config {
     static let home = FileManager.default.homeDirectoryForCurrentUser
     static let pinnedFile = home.appendingPathComponent(".config/makadok/pinned")
     static let tilingFile = home.appendingPathComponent(".config/makadok/tiling")
+    static let stickyFile = home.appendingPathComponent(".config/makadok/sticky")
     static let dockBackupFile = home.appendingPathComponent("Library/Application Support/Makadok/dock-backup.plist")
     static let logFile = home.appendingPathComponent("Library/Logs/Makadok.log")
     static let checkout = home.appendingPathComponent(".local/share/makadok")

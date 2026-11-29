@@ -32,8 +32,9 @@ Spaces, needs no window manager, stays small, and asks for one permission.
 10. **Never change `CFBundleIdentifier`** (`io.github.grzegorzbartman.makadok`). macOS keys the permission to
     it.
 11. **Keep tunable values in `src/Config.swift`.**
-12. **Keep the Swift code to about 2500 lines.** `wc -l src/*.swift` counts them. It is about 2200 today.
-13. **Keep the bar for Spaces.** Favorite apps live in the Favorites button menu, not as icons on the bar.
+12. **Keep the Swift code to about 2500 lines.** `wc -l src/*.swift` counts them. It is about 2500 today.
+13. **Keep the bar for Spaces.** Favorite apps live in the Favorites button menu. Only the favorites that the
+    user keeps on the bar show as icons, right after the star.
 14. **Look like macOS.** Use neutral, translucent label colors for state. The current Space has a light
     gray fill, not the accent color. Space groups hug their content and never stretch.
 15. **Never bind ⌥ with a, c, e, l, n, o, s, x, or z.** On a Polish keyboard these type ą ć ę ł ń ó ś ź ż.
@@ -54,7 +55,8 @@ Spaces, needs no window manager, stays small, and asks for one permission.
 | `src/Bar.swift` | The bar panel, `IconView`, `SpaceView` |
 | `src/Stats.swift` | CPU, memory, and storage numbers ported from makaron, and `StatsView` |
 | `src/Spaces.swift` | Model: `Display` → `Space` → `SpaceWindow`, read from the window server |
-| `src/Apps.swift` | Pinned apps file, Dock import, launcher list, badges from the Dock's Accessibility tree |
+| `src/Apps.swift` | Favorites and sticky files, Dock import, launcher list, badges from the Dock's Accessibility tree |
+| `src/DockMenu.swift` | Read, cache, and press an app's Dock menu through the hidden Dock |
 | `src/Windows.swift` | Focus a window, read titles, press **Switch to Desktop N**, move a window by dragging |
 | `src/DockControl.swift` | Save, change, and restore the Dock settings |
 | `src/Menu.swift` | Menu bar icon: version, update status, enable, permission, quit |
@@ -120,6 +122,13 @@ Verified on macOS 27.2.1. Do not "fix" them away.
 - **Apps with a minimum window size overlap their tile.** Safari stays at about 574 pt wide in a narrower tile.
 - **macOS 27 hides menu item images by default.** Set `preferredImageVisibility = .visible` on an item whose
   image matters, such as a Move & Zoom frame or an app icon.
+- **The hidden Dock still has each app's Dock menu, but builds it only on screen.** `DockMenu` opens it with
+  `kAXShowMenuAction`, reads it, and cancels it after 0.2 s. The user sees it flash, so the entries are cached
+  per pid. Window entries carry the same `AXIdentifier` as commands, so they are filtered by window title.
+  Alternates such as Force Quit have the option bit in `kAXMenuItemCmdModifiersAttribute`. The window list at
+  the top moves every index when a window opens or closes, so `DockMenu.press` matches titles, and uses the
+  index only to tell equal titles apart. A closed
+  submenu such as Options lists its entries.
 - **Two apps cannot own the same hot key.** `RegisterEventHotKey` fails for a combo that Moom holds. The
   Windows menu reports the count.
 - **Carbon hot keys need no permission.** `RegisterEventHotKey` swallows only ⌥ and a digit. An event tap
@@ -159,8 +168,9 @@ the user's real setup.
 5. Two windows of one app on one Space show two icons. Hovering shows each window title.
 6. A click on an empty desktop number switches to it when **Switch to Desktop N** is on. ⌥ and that digit
    do the same.
-7. The Favorites menu lists the favorite apps. Holding ⌥ shows **Remove from Favorites**, and right-click
-   **Add to Favorites** on a Space icon adds an app. Both update `~/.config/makadok/pinned`.
+7. The Favorites menu lists the favorite apps. Holding ⌥ shows **Remove from Favorites**, and holding ⇧ shows
+   **Keep on Bar**. Right-click **Keep on Bar** on a window icon puts the app next to the star. The files
+   `~/.config/makadok/pinned` and `~/.config/makadok/sticky` follow.
 8. Right-click **Move to Desktop N** moves the window there, and you end on your starting desktop.
 9. **Disable Makadok** hides the bar and gives the Dock its old settings. **Enable Makadok** brings the bar back.
 10. The bar is readable in light and dark mode, and stays off fullscreen Spaces.
