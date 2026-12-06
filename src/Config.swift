@@ -27,7 +27,7 @@ enum Config {
     static let spaceIconPadding: CGFloat = 1
     static let currentSpaceFillAlpha: CGFloat = 0.12
     static let spaceSpacing: CGFloat = 8
-    static let statsGap: CGFloat = 12
+    static let statsGap: CGFloat = 16
     static let numberFontSize: CGFloat = 11
     static let cornerWidth: CGFloat = 40
     static let badgeFontSize: CGFloat = 9
@@ -138,8 +138,9 @@ enum Config {
     static let returnDelay: TimeInterval = 0.1
     static let grabDelay: TimeInterval = 0.1
     static let dragSwitchDelay: TimeInterval = 0.5
-    static let statsFontSize: CGFloat = 11
-    static let statsSpacing: CGFloat = 4
+    static let statsFontSize: CGFloat = 12
+    static let statsSpacing: CGFloat = 10
+    static let statsIconSpacing: CGFloat = 3
     static let statsInterval: TimeInterval = 5
     static let cpuAlertPercent = 80
     static let memoryAlertPercent: UInt64 = 80

@@ -36,9 +36,8 @@ The bar has six parts, from left to right:
    current desktop has a light gray background, and the focused window has a darker tile with a line under it.
    The desktop number sits small in the top-left corner of its group. An empty desktop shows only its number.
    A fullscreen app gets a group without a number.
-4. **CPU, memory, and storage use.** CPU and memory on the top line, storage below. The numbers match
-   Activity Monitor and Finder, and update every 5 seconds. A number turns red at 80% CPU, 80% memory, or 90%
-   storage. Click them to open Activity Monitor.
+4. **CPU, memory, and storage use.** The numbers match Activity Monitor and Finder, and update every 5
+   seconds. A number turns red at 80% CPU, 80% memory, or 90% storage. Click them to open Activity Monitor.
 5. **Trash and the Windows button.** On a desktop without tiling, the Windows button lists the Move & Zoom
    actions and **Tile Desktop N**. On a tiled desktop, it lists the layouts and the tiling commands with their
    shortcuts, and **Stop Tiling Desktop N**. See [Window management](#window-management).
