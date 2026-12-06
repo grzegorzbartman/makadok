@@ -21,14 +21,15 @@ enum Config {
     static let focusLineAlpha: CGFloat = 0.85
     static let spaceHeight: CGFloat = 38
     static let spaceCornerRadius: CGFloat = 9
-    static let numberColumn: CGFloat = 11
-    static let numberInset = NSPoint(x: 3, y: 1)
-    static let emptySpaceWidth: CGFloat = 20
+    static let spaceNumberSymbolSize: CGFloat = 17
+    static let spaceNumberPadding: CGFloat = 6
+    static let spaceNumberGap: CGFloat = 3
+    // SF Symbols has numbered squares from 0.square to 50.square.
+    static let maxNumberedSymbol = 50
     static let spaceIconPadding: CGFloat = 1
     static let currentSpaceFillAlpha: CGFloat = 0.12
     static let spaceSpacing: CGFloat = 8
     static let statsGap: CGFloat = 16
-    static let numberFontSize: CGFloat = 11
     static let cornerWidth: CGFloat = 40
     static let badgeFontSize: CGFloat = 9
     static let badgeHeight: CGFloat = 13

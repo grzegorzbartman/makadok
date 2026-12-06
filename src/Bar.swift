@@ -122,7 +122,7 @@ final class Bar {
         spaces.forEach { row.setCustomSpacing(Config.spaceSpacing, after: $0) }
     }
 
-    private static func symbol(_ name: String, size: CGFloat = Config.favoritesSymbolSize, color: NSColor = .labelColor) -> NSImage {
+    static func symbol(_ name: String, size: CGFloat = Config.favoritesSymbolSize, color: NSColor = .labelColor) -> NSImage {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)!
             .withSymbolConfiguration(.init(pointSize: size, weight: .medium).applying(.init(hierarchicalColor: color)))!
     }
@@ -247,27 +247,21 @@ final class SpaceView: NSView {
     init(number: Int?, isCurrent: Bool, icons: [IconView], onClick: @escaping () -> Void) {
         self.isCurrent = isCurrent
         self.onClick = onClick
-        let isEmpty = icons.isEmpty
         super.init(frame: .zero)
         let stack = NSStackView(views: icons)
         stack.spacing = 0
-        let left = number == nil ? Config.spaceIconPadding : Config.numberColumn
-        stack.edgeInsets = NSEdgeInsets(top: 0, left: left, bottom: 0,
-                                        right: isEmpty ? Config.emptySpaceWidth - left : Config.spaceIconPadding)
+        if let number {
+            let name = number <= Config.maxNumberedSymbol ? "\(number).square" : "square"
+            let color: NSColor = isCurrent ? .labelColor : icons.isEmpty ? .tertiaryLabelColor : .secondaryLabelColor
+            let glyph = NSImageView(image: Bar.symbol(isCurrent ? name + ".fill" : name, size: Config.spaceNumberSymbolSize, color: color))
+            stack.insertArrangedSubview(glyph, at: 0)
+            stack.setCustomSpacing(Config.spaceNumberGap, after: glyph)
+        }
+        let edge = number == nil ? Config.spaceIconPadding : Config.spaceNumberPadding
+        stack.edgeInsets = NSEdgeInsets(top: 0, left: edge, bottom: 0, right: icons.isEmpty ? edge : Config.spaceIconPadding)
         stack.setHuggingPriority(.required, for: .horizontal)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
-        if let number {
-            let label = NSTextField(labelWithString: "\(number)")
-            label.font = .monospacedDigitSystemFont(ofSize: Config.numberFontSize, weight: .semibold)
-            label.textColor = isCurrent ? .labelColor : isEmpty ? .tertiaryLabelColor : .secondaryLabelColor
-            label.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(label)
-            NSLayoutConstraint.activate([
-                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Config.numberInset.x),
-                label.topAnchor.constraint(equalTo: topAnchor, constant: Config.numberInset.y),
-            ])
-        }
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -280,6 +274,12 @@ final class SpaceView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { onClick() }
+
+    // An NSImageView keeps the click, so a click on the number glyph would not switch desktops.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let view = super.hitTest(point)
+        return view == nil || view is IconView ? view : self
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         guard isCurrent else { return }
