@@ -52,8 +52,10 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case nil:
     // Through the ~/.local/bin link, a bare `makadok` would start a second copy with its own bars.
+    // Opened from Finder or Spotlight, Launch Services lists this process already, so skip our own pid.
     if Bundle.main.bundleIdentifier != Config.bundleID
-        || !NSRunningApplication.runningApplications(withBundleIdentifier: Config.bundleID).isEmpty {
+        || NSRunningApplication.runningApplications(withBundleIdentifier: Config.bundleID)
+            .contains(where: { $0.processIdentifier != getpid() }) {
         print(CLI.usage)
         exit(2)
     }
