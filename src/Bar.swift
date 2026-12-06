@@ -37,19 +37,27 @@ final class Bar {
         panel.isMovable = false
 
         let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask)[0]
-        let missionControl = IconView(image: NSWorkspace.shared.icon(forFile: Config.missionControlApp.path), label: { "Mission Control" }) { _ in
+        let missionControl = IconView(image: Bar.symbol(Config.missionControlSymbol), label: { "Mission Control" },
+                                      size: NSSize(width: Config.cornerWidth, height: Config.barHeight)) { _ in
             openApp(Config.missionControlApp)
         }
         windowsButton = IconView(image: Bar.symbol(Config.windowsSymbol), label: { "Windows" }) { [unowned controller] view in
             controller.showWindowMenu(from: view)
         }
+        let cornerLine = NSBox()
+        cornerLine.boxType = .separator
+        cornerLine.widthAnchor.constraint(equalToConstant: 1).isActive = true
+        cornerLine.heightAnchor.constraint(equalToConstant: Config.barHeight).isActive = true
         row.setViews([
-            IconView(image: NSImage(named: NSImage.trashEmptyName)!, label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
-            missionControl,
-            windowsButton,
             statsView,
+            IconView(image: Bar.symbol(Config.trashSymbol), label: { "Trash" }) { _ in NSWorkspace.shared.open(trash) },
+            windowsButton,
+            cornerLine,
+            missionControl,
         ], in: .trailing)
+        row.setCustomSpacing(Config.statsGap, after: statsView)
         row.setCustomSpacing(Config.statsGap, after: windowsButton)
+        row.setCustomSpacing(0, after: cornerLine)
         separator.boxType = .separator
         separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
         separator.heightAnchor.constraint(equalToConstant: Config.separatorHeight).isActive = true
@@ -63,7 +71,7 @@ final class Bar {
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = Config.itemSpacing
-        row.edgeInsets = NSEdgeInsets(top: 0, left: Config.edgePadding, bottom: 0, right: Config.edgePadding)
+        row.edgeInsets = NSEdgeInsets(top: 0, left: Config.edgePadding, bottom: 0, right: 0)
         for view in [row, line] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
@@ -128,7 +136,7 @@ final class Bar {
             let isFirstOfApp = index == 0 || ordered[index - 1].pid != window.pid
             return IconView(image: NSRunningApplication(processIdentifier: window.pid)?.icon ?? NSImage(),
                             label: { Windows.title(window).map { "\(name): \($0)" } ?? name },
-                            dot: window == focused, badge: isFirstOfApp ? model.badges[name] : nil,
+                            isFocused: window == focused, badge: isFirstOfApp ? model.badges[name] : nil,
                             rightClick: { [unowned controller] view in controller.showMenu(for: window, in: space, of: model.display, from: view) }) { [unowned controller] _ in
                 controller.focus(window)
             }
@@ -143,22 +151,25 @@ final class IconView: NSView {
     var image: NSImage { didSet { needsDisplay = true } }
     private let label: () -> String
     private let dot: Bool
+    private let isFocused: Bool
     private let badge: String?
     private let onClick: (NSView) -> Void
     private let rightClick: ((NSView) -> Void)?
     private var hovering = false { didSet { needsDisplay = true } }
 
-    init(image: NSImage, label: @escaping () -> String, dot: Bool = false, badge: String? = nil,
+    init(image: NSImage, label: @escaping () -> String, size: NSSize = NSSize(width: Config.cellSize, height: Config.cellSize),
+         dot: Bool = false, isFocused: Bool = false, badge: String? = nil,
          rightClick: ((NSView) -> Void)? = nil, onClick: @escaping (NSView) -> Void) {
         self.image = image
         self.label = label
         self.dot = dot
+        self.isFocused = isFocused
         self.badge = badge
         self.rightClick = rightClick
         self.onClick = onClick
-        super.init(frame: NSRect(x: 0, y: 0, width: Config.cellSize, height: Config.cellSize))
-        widthAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
-        heightAnchor.constraint(equalToConstant: Config.cellSize).isActive = true
+        super.init(frame: NSRect(origin: .zero, size: size))
+        widthAnchor.constraint(equalToConstant: size.width).isActive = true
+        heightAnchor.constraint(equalToConstant: size.height).isActive = true
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
 
@@ -196,13 +207,19 @@ final class IconView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        if hovering {
-            NSColor.labelColor.withAlphaComponent(Config.hoverAlpha).setFill()
+        if hovering || isFocused {
+            NSColor.labelColor.withAlphaComponent(isFocused ? Config.focusFillAlpha : Config.hoverAlpha).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: Config.hoverCornerRadius, yRadius: Config.hoverCornerRadius).fill()
         }
-        let inset = (Config.cellSize - Config.iconSize) / 2
-        let iconRect = NSRect(x: inset, y: inset + 1, width: Config.iconSize, height: Config.iconSize)
-        image.draw(in: iconRect)
+        let side = image.size.width < Config.iconSize ? image.size : NSSize(width: Config.iconSize, height: Config.iconSize)
+        image.draw(in: NSRect(x: (bounds.width - side.width) / 2, y: (bounds.height - side.height) / 2 + 1,
+                              width: side.width, height: side.height))
+        if isFocused {
+            NSColor.labelColor.withAlphaComponent(Config.focusLineAlpha).setFill()
+            NSBezierPath(roundedRect: NSRect(x: bounds.midX - Config.focusLineWidth / 2, y: 0,
+                                             width: Config.focusLineWidth, height: Config.focusLineHeight),
+                         xRadius: Config.focusLineHeight / 2, yRadius: Config.focusLineHeight / 2).fill()
+        }
         if dot {
             NSColor.labelColor.withAlphaComponent(Config.dotAlpha).setFill()
             NSBezierPath(ovalIn: NSRect(x: bounds.midX - Config.dotSize / 2, y: 0, width: Config.dotSize, height: Config.dotSize)).fill()
@@ -232,25 +249,30 @@ final class SpaceView: NSView {
         self.onClick = onClick
         let isEmpty = icons.isEmpty
         super.init(frame: .zero)
-        var views: [NSView] = icons
+        let stack = NSStackView(views: icons)
+        stack.spacing = 0
+        let left = number == nil ? Config.spaceIconPadding : Config.numberColumn
+        stack.edgeInsets = NSEdgeInsets(top: 0, left: left, bottom: 0,
+                                        right: isEmpty ? Config.emptySpaceWidth - left : Config.spaceIconPadding)
+        stack.setHuggingPriority(.required, for: .horizontal)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
         if let number {
             let label = NSTextField(labelWithString: "\(number)")
             label.font = .monospacedDigitSystemFont(ofSize: Config.numberFontSize, weight: .semibold)
             label.textColor = isCurrent ? .labelColor : isEmpty ? .tertiaryLabelColor : .secondaryLabelColor
-            views.insert(label, at: 0)
+            label.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(label)
+            NSLayoutConstraint.activate([
+                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Config.numberInset.x),
+                label.topAnchor.constraint(equalTo: topAnchor, constant: Config.numberInset.y),
+            ])
         }
-        let stack = NSStackView(views: views)
-        stack.spacing = Config.itemSpacing
-        stack.edgeInsets = NSEdgeInsets(top: 0, left: number == nil ? Config.pillIconPadding : Config.pillNumberPadding,
-                                        bottom: 0, right: isEmpty ? Config.pillNumberPadding : Config.pillIconPadding)
-        stack.setHuggingPriority(.required, for: .horizontal)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            heightAnchor.constraint(equalToConstant: Config.pillHeight),
+            heightAnchor.constraint(equalToConstant: Config.spaceHeight),
         ])
     }
 
@@ -262,7 +284,7 @@ final class SpaceView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard isCurrent else { return }
         NSColor.labelColor.withAlphaComponent(Config.currentSpaceFillAlpha).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: Config.pillCornerRadius, yRadius: Config.pillCornerRadius).fill()
+        NSBezierPath(roundedRect: bounds, xRadius: Config.spaceCornerRadius, yRadius: Config.spaceCornerRadius).fill()
     }
 }
 

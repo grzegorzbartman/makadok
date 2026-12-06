@@ -9,20 +9,27 @@ private func unit(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloa
 enum Config {
     static let barHeight: CGFloat = 40
     static let dockAutohideDelay: Double = 1000
-    static let cellSize: CGFloat = 32
-    static let iconSize: CGFloat = 24
+    static let cellSize: CGFloat = 36
+    static let iconSize: CGFloat = 28
     static let dotSize: CGFloat = 4
     static let dotAlpha: CGFloat = 0.7
     static let hoverAlpha: CGFloat = 0.1
     static let hoverCornerRadius: CGFloat = 7
-    static let pillHeight: CGFloat = 34
-    static let pillCornerRadius: CGFloat = 10
-    static let pillNumberPadding: CGFloat = 9
-    static let pillIconPadding: CGFloat = 3
+    static let focusFillAlpha: CGFloat = 0.16
+    static let focusLineWidth: CGFloat = 14
+    static let focusLineHeight: CGFloat = 2
+    static let focusLineAlpha: CGFloat = 0.85
+    static let spaceHeight: CGFloat = 38
+    static let spaceCornerRadius: CGFloat = 9
+    static let numberColumn: CGFloat = 11
+    static let numberInset = NSPoint(x: 3, y: 1)
+    static let emptySpaceWidth: CGFloat = 20
+    static let spaceIconPadding: CGFloat = 1
     static let currentSpaceFillAlpha: CGFloat = 0.12
-    static let spaceSpacing: CGFloat = 6
-    static let statsGap: CGFloat = 16
-    static let numberFontSize: CGFloat = 13
+    static let spaceSpacing: CGFloat = 8
+    static let statsGap: CGFloat = 12
+    static let numberFontSize: CGFloat = 11
+    static let cornerWidth: CGFloat = 40
     static let badgeFontSize: CGFloat = 9
     static let badgeHeight: CGFloat = 13
     static let badgeTextPadding: CGFloat = 6
@@ -37,7 +44,7 @@ enum Config {
     static let hoverLabelCornerRadius: CGFloat = 7
     static let hoverLabelGap: CGFloat = 6
     static let favoritesSymbol = "star"
-    static let favoritesSymbolSize: CGFloat = 16
+    static let favoritesSymbolSize: CGFloat = 18
     static let menuIconSize: CGFloat = 18
     static let runningDotSize: CGFloat = 5
     // ⌥1 to ⌥9 switch to desktops 1 to 9, ⌥0 to desktop 10.
@@ -119,6 +126,8 @@ enum Config {
         "com.apple.finder", "com.apple.Preview", "com.apple.Passwords", "com.apple.Home", "com.apple.findmy",
         "com.electron.dockerdesktop",
     ]
+    static let trashSymbol = "trash"
+    static let missionControlSymbol = "rectangle.3.group"
     static let windowsSymbol = "rectangle.on.rectangle"
     static let tiledWindowsSymbol = "rectangle.split.2x2"
     static let menuFrameIconSize = NSSize(width: 22, height: 14)
@@ -129,9 +138,8 @@ enum Config {
     static let returnDelay: TimeInterval = 0.1
     static let grabDelay: TimeInterval = 0.1
     static let dragSwitchDelay: TimeInterval = 0.5
-    static let statsFontSize: CGFloat = 12
-    static let statsSpacing: CGFloat = 10
-    static let statsIconSpacing: CGFloat = 3
+    static let statsFontSize: CGFloat = 11
+    static let statsSpacing: CGFloat = 4
     static let statsInterval: TimeInterval = 5
     static let cpuAlertPercent = 80
     static let memoryAlertPercent: UInt64 = 80

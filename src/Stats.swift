@@ -7,7 +7,6 @@ struct Stat {
 
 // The same numbers as Activity Monitor and Finder.
 enum Stats {
-    static let slots = [("cpu", "CPU"), ("memorychip", "Memory used"), ("internaldrive", "Storage used")]
     private static var lastTicks: [UInt32] = [0, 0, 0, 0]
 
     static func read() -> [Stat] {
@@ -72,24 +71,22 @@ enum Stats {
 }
 
 final class StatsView: NSStackView {
-    private var labels: [NSTextField] = []
-    private var icons: [NSImageView] = []
+    private let labels = (0..<3).map { _ in NSTextField(labelWithString: "") }
 
     init() {
         super.init(frame: .zero)
-        spacing = Config.statsSpacing
-        setHuggingPriority(.required, for: .horizontal)
-        for (symbol, name) in Stats.slots {
-            let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: name)!
-                .withSymbolConfiguration(.init(pointSize: Config.statsFontSize, weight: .medium))!)
-            let label = NSTextField(labelWithString: "")
+        let dot = NSTextField(labelWithString: "·")
+        for label in labels + [dot] {
             label.font = .monospacedDigitSystemFont(ofSize: Config.statsFontSize, weight: .medium)
-            addArrangedSubview(icon)
-            addArrangedSubview(label)
-            setCustomSpacing(Config.statsIconSpacing, after: icon)
-            icons.append(icon)
-            labels.append(label)
+            label.textColor = .secondaryLabelColor
         }
+        let top = NSStackView(views: [labels[0], dot, labels[1]])
+        top.spacing = Config.statsSpacing
+        orientation = .vertical
+        alignment = .trailing
+        spacing = 0
+        setViews([top, labels[2]], in: .center)
+        setHuggingPriority(.required, for: .horizontal)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -99,10 +96,8 @@ final class StatsView: NSStackView {
 
     func show(_ stats: [Stat]) {
         for (index, stat) in stats.enumerated() {
-            let color: NSColor = stat.isHigh ? .systemRed : .secondaryLabelColor
-            labels[index].stringValue = stat.text
-            labels[index].textColor = color
-            icons[index].contentTintColor = color
+            labels[index].stringValue = index == 0 ? "CPU \(stat.text)" : stat.text
+            labels[index].textColor = stat.isHigh ? .systemRed : .secondaryLabelColor
         }
     }
 }
